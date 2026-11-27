@@ -106,6 +106,26 @@ a:hover {
     0 3px 10px rgba(251, 191, 36, 0.45);
 }
 
+.nav-drawer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex: 1;
+}
+
+.nav-toggle {
+  display: none;
+  background: rgba(251, 191, 36, 0.18);
+  color: #fef3c7;
+  border: 1px solid rgba(253, 230, 138, 0.45);
+  padding: 7px 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 .nav-links {
   display: flex;
   align-items: center;
@@ -650,6 +670,22 @@ textarea:focus {
 /* Table */
 .table-wrap {
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.filter-bar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.filter-bar input[type="text"] {
+  width: 175px;
+}
+
+.filter-bar select {
+  width: 145px;
 }
 
 table {
@@ -906,12 +942,90 @@ tr:hover td {
   }
 }
 
+@media (max-width: 860px) {
+  .topbar {
+    padding: 0 16px;
+  }
+  .nav-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .nav-drawer {
+    display: none;
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    padding: 10px 0 14px;
+    border-top: 1px solid rgba(253, 230, 138, 0.2);
+  }
+  .nav-drawer.open {
+    display: flex;
+  }
+  .nav-links {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .nav-right {
+    justify-content: space-between;
+  }
+}
+
 @media (max-width: 600px) {
+  .container {
+    padding: 0 14px;
+    margin: 16px auto 36px;
+  }
+  .card {
+    padding: 16px;
+  }
   .kpi-grid,
   .form-grid {
     grid-template-columns: 1fr;
   }
+  .kpi-value {
+    font-size: 22px;
+  }
   .money-hero {
-    padding: 20px;
+    padding: 20px 18px;
+  }
+  .money-hero h1 {
+    font-size: 21px;
+  }
+  .chart-box {
+    height: 240px;
+  }
+  .filter-bar {
+    width: 100%;
+  }
+  .filter-bar input[type="text"],
+  .filter-bar select,
+  .filter-bar button {
+    width: 100%;
+    flex: 1 1 100%;
+  }
+  input[type="text"],
+  input[type="number"],
+  input[type="email"],
+  input[type="password"],
+  input[type="date"],
+  input[type="month"],
+  select,
+  textarea {
+    font-size: 16px;
+  }
+  .btn {
+    min-height: 42px;
+  }
+  .btn-sm {
+    min-height: 36px;
+  }
+  .auth-page {
+    padding: 14px;
+  }
+  .auth-visual,
+  .auth-card {
+    padding: 24px 20px;
   }
 }

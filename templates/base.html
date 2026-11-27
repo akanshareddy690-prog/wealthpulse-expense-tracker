@@ -22,17 +22,23 @@
         <span>WealthPulse</span>
       </a>
 
-      <nav class="nav-links" aria-label="Main navigation">
-        <a class="nav-link {% if request.endpoint == 'home' %}active{% endif %}" href="{{ url_for('home') }}">Home</a>
-        <a class="nav-link {% if request.endpoint == 'dashboard' %}active{% endif %}" href="{{ url_for('dashboard') }}">Dashboard</a>
-        <a class="nav-link {% if request.endpoint == 'budgets_page' %}active{% endif %}" href="{{ url_for('budgets_page') }}">Budgets &amp; Bills</a>
-        <a class="nav-link {% if request.endpoint == 'insights' %}active{% endif %}" href="{{ url_for('insights') }}">AI Forecast &amp; Tips</a>
-      </nav>
+      <button id="nav-toggle-btn" class="nav-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false">
+        &#9776; Menu
+      </button>
 
-      <div class="nav-right">
-        <button id="network-status-pill" type="button" class="status-pill">Online Sync Ready</button>
-        <span class="user-chip">{{ user_name }} ({{ user_currency }})</span>
-        <a class="btn-logout" href="{{ url_for('logout') }}">Log Out</a>
+      <div id="nav-drawer" class="nav-drawer">
+        <nav class="nav-links" aria-label="Main navigation">
+          <a class="nav-link {% if request.endpoint == 'home' %}active{% endif %}" href="{{ url_for('home') }}">Home</a>
+          <a class="nav-link {% if request.endpoint == 'dashboard' %}active{% endif %}" href="{{ url_for('dashboard') }}">Dashboard</a>
+          <a class="nav-link {% if request.endpoint == 'budgets_page' %}active{% endif %}" href="{{ url_for('budgets_page') }}">Budgets &amp; Bills</a>
+          <a class="nav-link {% if request.endpoint == 'insights' %}active{% endif %}" href="{{ url_for('insights') }}">AI Forecast &amp; Tips</a>
+        </nav>
+
+        <div class="nav-right">
+          <button id="network-status-pill" type="button" class="status-pill">Online Sync Ready</button>
+          <span class="user-chip">{{ user_name }} ({{ user_currency }})</span>
+          <a class="btn-logout" href="{{ url_for('logout') }}">Log Out</a>
+        </div>
       </div>
     </div>
   </header>

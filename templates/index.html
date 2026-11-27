@@ -264,15 +264,15 @@
       <p class="card-subtitle">Showing {{ transactions|length }} matching transaction(s)</p>
     </div>
 
-    <form method="GET" action="{{ url_for('dashboard') }}" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+    <form method="GET" action="{{ url_for('dashboard') }}" class="filter-bar">
       <input type="hidden" name="month" value="{{ selected_month }}">
-      <input type="text" name="q" value="{{ search_query }}" placeholder="Search title or note..." style="width:175px;">
-      <select name="type" style="width:125px;">
+      <input type="text" name="q" value="{{ search_query }}" placeholder="Search title or note...">
+      <select name="type">
         <option value="All" {% if filter_type == 'All' %}selected{% endif %}>All Types</option>
         <option value="Expense" {% if filter_type == 'Expense' %}selected{% endif %}>Expense</option>
         <option value="Income" {% if filter_type == 'Income' %}selected{% endif %}>Income</option>
       </select>
-      <select name="category" style="width:155px;">
+      <select name="category">
         <option value="All">All Categories</option>
         {% for cat in expense_categories + income_categories %}
           <option value="{{ cat }}" {% if filter_category == cat %}selected{% endif %}>{{ cat }}</option>
@@ -367,7 +367,7 @@
         responsive: true,
         maintainAspectRatio: false,
         plugins: {
-          legend: { position: "right" }
+          legend: { position: window.innerWidth < 640 ? "bottom" : "right" }
         }
       }
     });

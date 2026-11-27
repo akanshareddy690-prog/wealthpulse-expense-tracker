@@ -4,6 +4,16 @@
   const csrfToken = body.dataset.csrfToken || "";
   const OFFLINE_KEY = `expense_offline_queue_${userId}`;
 
+  // 0. Responsive Mobile Navigation Drawer
+  const navToggleBtn = document.getElementById("nav-toggle-btn");
+  const navDrawer = document.getElementById("nav-drawer");
+  if (navToggleBtn && navDrawer) {
+    navToggleBtn.addEventListener("click", function () {
+      const isOpen = navDrawer.classList.toggle("open");
+      navToggleBtn.setAttribute("aria-expanded", isOpen ? "true" : "false");
+    });
+  }
+
   // 1. Dynamic Income/Expense category switching
   const txTypeSelect = document.getElementById("transaction_type");
   const categorySelect = document.getElementById("category");
