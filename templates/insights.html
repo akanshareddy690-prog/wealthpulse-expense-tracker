@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+{% block title %}AI Budget Prediction &amp; Money Health - WealthPulse{% endblock %}
+
+{% block content %}
+<section class="money-hero">
+  <div>
+    <h1>AI Budget Prediction &amp; Money Health</h1>
+    <p>Transparent multi-model expense forecasting + 50/30/20 personal finance coaching for <strong>{{ selected_month }}</strong>.</p>
+  </div>
+  <div class="hero-controls">
+    <form method="POST" action="{{ url_for('apply_predicted_budgets') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="btn btn-gold">Apply AI Budgets to {{ current_month }}</button>
+    </form>
+    <a class="btn btn-outline" href="{{ url_for('dashboard', month=selected_month) }}">Back to Dashboard</a>
+  </div>
+</section>
+
+<section class="kpi-grid">
+  <div class="kpi-card predict">
+    <div class="kpi-top">
+      <span class="kpi-label">Recommended Forecast</span>
+      <span class="coin-icon">AI</span>
+    </div>
+    <p class="kpi-value num">{{ user_currency }}{{ "%.2f"|format(prediction.recommended) }}</p>
+    <span class="kpi-sub">Blended prediction &middot; Confidence: <strong>{{ prediction.confidence }}</strong></span>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-top">
+      <span class="kpi-label">Weighted Moving Avg</span>
+      <span class="coin-icon">W</span>
+    </div>
+    <p class="kpi-value num">{{ user_currency }}{{ "%.2f"|format(prediction.weighted_average) }}</p>
+    <span class="kpi-sub">Prioritizes your recent 3 months (50% / 30% / 20%)</span>
+  </div>
+
+  <div class="kpi-card balance">
+    <div class="kpi-top">
+      <span class="kpi-label">Linear Regression Trend</span>
+      <span class="coin-icon">T</span>
+    </div>
+    <p class="kpi-value num">{{ user_currency }}{{ "%.2f"|format(prediction.linear_trend) }}</p>
+    <span class="kpi-sub">Slope: {{ "%+.0f"|format(prediction.trend_delta) }} {{ user_currency }}/month</span>
+  </div>
+
+  <div class="kpi-card expense">
+    <div class="kpi-top">
+      <span class="kpi-label">Simple Average (3M)</span>
+      <span class="coin-icon">&mu;</span>
+    </div>
+    <p class="kpi-value num">{{ user_currency }}{{ "%.2f"|format(prediction.simple_average) }}</p>
+    <span class="kpi-sub">Equal-weight mean over {{ prediction.months_analyzed }} month(s)</span>
+  </div>
+</section>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">How This Prediction Works (Explainable AI)</h2>
+        <p class="card-subtitle">Clear breakdown of how your next-month spending forecast is calculated</p>
+      </div>
+      <span class="badge badge-blue">{{ prediction.months_analyzed }} Month(s) Analyzed</span>
+    </div>
+    <p style="margin-top:0;font-size:14.5px;color:#334155;">
+      <strong>Method:</strong> {{ prediction.explanation }}
+    </p>
+    <p style="font-size:14px;color:#92400e;background:#fffbeb;padding:12px;border-radius:10px;border:1px solid #fde68a;">
+      <strong>Model Limitation Note:</strong> {{ prediction.limitation }}
+    </p>
+    <div class="chart-box" style="height:240px;margin-top:14px;">
+      {% if monthly_labels %}
+        <canvas id="trendChart"></canvas>
+      {% else %}
+        <p style="text-align:center;color:var(--muted);padding-top:80px;">No historical data yet.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">50/30/20 Money Health</h2>
+        <p class="card-subtitle">Compare your monthly spending against the 50/30/20 rule</p>
+      </div>
+      <span class="badge {% if health.score >= 70 %}badge-green{% elif health.score >= 45 %}badge-gold{% else %}badge-red{% endif %}">
+        {{ health.score }}/100 &middot; {{ health.grade }}
+      </span>
+    </div>
+
+    <div class="progress-item">
+      <div class="progress-head">
+        <span>Needs (Target: 50% — Rent, Groceries, Utilities, Transport)</span>
+        <span class="num">{{ user_currency }}{{ "%.0f"|format(health.needs_total) }} ({{ health.needs_pct }}%)</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill {% if health.needs_pct > 55 %}warn{% else %}ok{% endif %}" style="width: {{ [100, health.needs_pct]|min }}%;"></div>
+      </div>
+    </div>
+
+    <div class="progress-item">
+      <div class="progress-head">
+        <span>Wants (Target: 30% — Dining, Shopping, Entertainment)</span>
+        <span class="num">{{ user_currency }}{{ "%.0f"|format(health.wants_total) }} ({{ health.wants_pct }}%)</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill {% if health.wants_pct > 35 %}over{% elif health.wants_pct > 30 %}warn{% else %}ok{% endif %}" style="width: {{ [100, health.wants_pct]|min }}%;"></div>
+      </div>
+    </div>
+
+    <div class="progress-item">
+      <div class="progress-head">
+        <span>Savings &amp; Investments (Target: 20%+)</span>
+        <span class="num">{{ user_currency }}{{ "%.0f"|format(health.savings_total) }} ({{ health.savings_pct }}%)</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill {% if health.savings_pct >= 20 %}ok{% else %}warn{% endif %}" style="width: {{ [100, health.savings_pct]|min }}%;"></div>
+      </div>
+    </div>
+
+    <h3 style="font-size:15px;margin:16px 0 8px;">Personalized Money Coaching</h3>
+    <ul class="tips-list">
+      {% for tip in health.tips %}
+        <li>{{ tip }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Category-by-Category Next Month Forecast</h2>
+      <p class="card-subtitle">Weighted predictions per category—click "Apply AI Budgets" above to turn these into live budget limits</p>
+    </div>
+  </div>
+  <div class="table-wrap">
+    {% if category_predictions %}
+      <table>
+        <thead>
+          <tr>
+            <th>Category</th>
+            <th>Last Recorded Month</th>
+            <th>Predicted Next Month</th>
+            <th>History Months</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in category_predictions %}
+            <tr>
+              <td><strong>{{ item.category }}</strong></td>
+              <td class="num">{{ user_currency }}{{ "%.2f"|format(item.last_amount) }}</td>
+              <td class="num" style="color:var(--gold);font-weight:700;">{{ user_currency }}{{ "%.2f"|format(item.predicted_amount) }}</td>
+              <td>{{ item.months }} month(s)</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p style="color:var(--muted);text-align:center;padding:20px 0;">Add expense entries to see per-category predictions.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+(function () {
+  if (typeof Chart === "undefined") return;
+  const labels = {{ monthly_labels | tojson }};
+  const expenses = {{ monthly_expenses | tojson }};
+  const incomes = {{ monthly_incomes | tojson }};
+  const pred = {{ prediction.recommended | tojson }};
+  const canvas = document.getElementById("trendChart");
+  if (!canvas || labels.length === 0) return;
+
+  new Chart(canvas, {
+    type: "line",
+    data: {
+      labels: [...labels, "Next Month"],
+      datasets: [
+        {
+          label: "Income",
+          data: [...incomes, null],
+          borderColor: "#92400e",
+          backgroundColor: "rgba(180, 83, 9, 0.12)",
+          tension: 0.25,
+          fill: false
+        },
+        {
+          label: "Actual Expenses",
+          data: [...expenses, null],
+          borderColor: "#dc2626",
+          backgroundColor: "rgba(220, 38, 38, 0.12)",
+          tension: 0.25,
+          fill: true
+        },
+        {
+          label: "AI Predicted Expense",
+          data: [...expenses.slice(0, -1).map(() => null), expenses[expenses.length - 1], pred],
+          borderColor: "#d97706",
+          borderDash: [6, 5],
+          pointRadius: 5,
+          tension: 0.15
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: { y: { beginAtZero: true } }
+    }
+  });
+})();
+</script>
+{% endblock %}

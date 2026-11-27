@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Register - WealthPulse Personal Expense Analysis</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="auth-page">
+  <div class="coin-rain-bg" aria-hidden="true">
+    <span class="drop-coin c1">&#8377;</span>
+    <span class="drop-coin c3">$</span>
+    <span class="drop-coin c5">&#8377;</span>
+    <span class="drop-coin c7">&#8364;</span>
+    <span class="drop-coin c8">&#8377;</span>
+    <span class="drop-coin c10">$</span>
+  </div>
+
+  <div class="auth-shell">
+    <div class="auth-visual">
+      <div class="coin-rain" aria-hidden="true">
+        <span class="drop-coin c1">&#8377;</span>
+        <span class="drop-coin c2">$</span>
+        <span class="drop-coin c3">&#8377;</span>
+        <span class="drop-coin c4">&#8364;</span>
+        <span class="drop-coin c5">&#8377;</span>
+        <span class="drop-coin c6">$</span>
+        <span class="drop-coin c7">&#8377;</span>
+        <span class="drop-coin c8">&#9733;</span>
+        <span class="drop-coin c9">&#8377;</span>
+        <span class="drop-coin c10">$</span>
+      </div>
+
+      <div class="auth-visual-content">
+        <div class="brand">
+          <span class="brand-badge" aria-hidden="true">
+            <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <ellipse cx="12" cy="6.5" rx="7" ry="2.8"></ellipse>
+              <path d="M5 6.5v4c0 1.55 3.13 2.8 7 2.8s7-1.25 7-2.8v-4"></path>
+              <path d="M5 10.5v4c0 1.55 3.13 2.8 7 2.8s7-1.25 7-2.8v-4"></path>
+              <path d="M5 14.5v3c0 1.55 3.13 2.8 7 2.8s7-1.25 7-2.8v-3"></path>
+            </svg>
+          </span>
+          <span>WealthPulse</span>
+        </div>
+        <h2>Start Your Financial Clarity Journey</h2>
+        <p>Create your private account to track daily expenses, set budgets, and grow your savings.</p>
+      </div>
+
+      <div class="auth-visual-content" style="margin-top:24px;font-size:12.5px;color:#fde68a;">
+        Safe, private &amp; beginner-friendly
+      </div>
+    </div>
+
+    <div class="auth-card">
+      <h1>Create Your Account</h1>
+      <p class="auth-sub">Set up your private expense &amp; budget profile</p>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="flash-stack">
+            {% for category, message in messages %}
+              <div class="flash {% if category == 'error' %}error{% endif %}">{{ message }}</div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+
+      <form method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div style="margin-bottom:12px;">
+          <label class="field-label" for="name">Full Name</label>
+          <input id="name" type="text" name="name" placeholder="e.g., Akanksha K" required maxlength="100" autocomplete="name">
+        </div>
+        <div style="margin-bottom:12px;">
+          <label class="field-label" for="email">Email Address</label>
+          <input id="email" type="email" name="email" placeholder="you@example.com" required autocomplete="email">
+        </div>
+        <div style="margin-bottom:12px;">
+          <label class="field-label" for="currency">Preferred Currency</label>
+          <select id="currency" name="currency">
+            <option value="₹" selected>₹ Indian Rupee (INR)</option>
+            <option value="$">$ US Dollar (USD)</option>
+            <option value="€">€ Euro (EUR)</option>
+            <option value="£">£ British Pound (GBP)</option>
+          </select>
+        </div>
+        <div style="margin-bottom:12px;">
+          <label class="field-label" for="password">Password (minimum 8 characters)</label>
+          <input id="password" type="password" name="password" required minlength="8" autocomplete="new-password">
+        </div>
+        <div style="margin-bottom:16px;">
+          <label class="field-label" for="confirm_password">Confirm Password</label>
+          <input id="confirm_password" type="password" name="confirm_password" required minlength="8" autocomplete="new-password">
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%;padding:12px;">Create My Account</button>
+      </form>
+
+      <p style="text-align:center;margin-top:18px;font-size:14px;color:#64748b;">
+        Already registered? <a href="{{ url_for('login') }}"><strong>Log in</strong></a>
+      </p>
+    </div>
+  </div>
+</body>
+</html>

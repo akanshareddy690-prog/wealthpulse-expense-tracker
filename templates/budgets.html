@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% block title %}Budgets, Bills &amp; CSV Import - WealthPulse{% endblock %}
+
+{% block content %}
+<section class="money-hero">
+  <div>
+    <h1>Budgets, Smart Bills &amp; CSV Import</h1>
+    <p>Control monthly limits, get bill reminders, and bulk-import transactions without manual typing.</p>
+  </div>
+  <div class="hero-controls">
+    <form method="GET" action="{{ url_for('budgets_page') }}" style="display:flex;gap:8px;align-items:center;">
+      <input type="month" name="month" value="{{ selected_month }}" onchange="this.form.submit()" style="font-weight:700;">
+    </form>
+    <a class="btn btn-gold" href="{{ url_for('insights', month=selected_month) }}">View AI Suggested Budgets</a>
+  </div>
+</section>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Monthly Budget Limits ({{ selected_month }})</h2>
+        <p class="card-subtitle">Set an overall spending cap or per-category budgets</p>
+      </div>
+      <span class="badge badge-green">Live Alerts</span>
+    </div>
+
+    {% if overall_budget > 0 %}
+      {% set ov_pct = ((total_spent / overall_budget) * 100) | round(1) %}
+      {% set ov_cls = 'over' if ov_pct > 100 else ('warn' if ov_pct >= 80 else 'ok') %}
+      <div class="progress-item" style="background:#f8fafc;padding:14px;border-radius:10px;border:1px solid var(--border);">
+        <div class="progress-head">
+          <span><strong>Overall Monthly Cap</strong></span>
+          <span class="num">{{ user_currency }}{{ "%.0f"|format(total_spent) }} / {{ user_currency }}{{ "%.0f"|format(overall_budget) }} ({{ ov_pct }}%)</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill {{ ov_cls }}" style="width: {{ [100, ov_pct]|min }}%;"></div>
+        </div>
+      </div>
+    {% endif %}
+
+    <form method="POST" action="{{ url_for('save_budget') }}" class="form-grid" style="margin-bottom:18px;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="month" value="{{ selected_month }}">
+      <div>
+        <label class="field-label" for="budget_cat">Budget Target</label>
+        <select id="budget_cat" name="category">
+          <option value="__OVERALL__">Overall Monthly Budget</option>
+          {% for cat in expense_categories %}
+            <option value="{{ cat }}">{{ cat }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="field-label" for="budget_limit">Limit Amount ({{ user_currency }})</label>
+        <input id="budget_limit" type="number" step="1" min="1" name="limit_amount" placeholder="e.g., 25000" required>
+      </div>
+      <div class="form-full">
+        <button type="submit" class="btn btn-primary" style="width:100%;">Save Budget Limit</button>
+      </div>
+    </form>
+
+    {% if category_budgets %}
+      {% for cb in category_budgets %}
+        <div class="progress-item">
+          <div class="progress-head">
+            <span>{{ cb.category }}</span>
+            <span style="display:flex;align-items:center;gap:8px;">
+              <span class="num">{{ user_currency }}{{ "%.0f"|format(cb.spent) }} / {{ user_currency }}{{ "%.0f"|format(cb.limit) }} ({{ cb.pct }}%)</span>
+              <form method="POST" action="{{ url_for('delete_budget', budget_id=cb.id) }}" style="display:inline;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="month" value="{{ selected_month }}">
+                <button type="submit" class="btn btn-danger btn-sm">&times;</button>
+              </form>
+            </span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill {{ cb.status }}" style="width: {{ cb.bar_pct }}%;"></div>
+          </div>
+        </div>
+      {% endfor %}
+    {% else %}
+      <p style="color:var(--muted);font-size:13.5px;">No category budgets set for {{ selected_month }} yet.</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Smart Recurring Bill Reminders</h2>
+        <p class="card-subtitle">Never miss Rent, Wi-Fi, EMI, or Subscriptions (1-click log)</p>
+      </div>
+      <span class="badge badge-gold">Auto-Log</span>
+    </div>
+
+    <form method="POST" action="{{ url_for('add_bill') }}" class="form-grid" style="margin-bottom:18px;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="month" value="{{ selected_month }}">
+      <div>
+        <label class="field-label" for="bill_title">Bill Name</label>
+        <input id="bill_title" type="text" name="title" placeholder="e.g., Hostel Rent, Wi-Fi" required>
+      </div>
+      <div>
+        <label class="field-label" for="bill_amount">Amount ({{ user_currency }})</label>
+        <input id="bill_amount" type="number" step="0.01" min="1" name="amount" placeholder="799" required>
+      </div>
+      <div>
+        <label class="field-label" for="bill_cat">Category</label>
+        <select id="bill_cat" name="category">
+          {% for cat in expense_categories %}
+            <option value="{{ cat }}" {% if cat == 'Utilities & Bills' %}selected{% endif %}>{{ cat }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="field-label" for="bill_day">Due Day (1-31)</label>
+        <input id="bill_day" type="number" min="1" max="31" name="due_day" value="5" required>
+      </div>
+      <div class="form-full">
+        <button type="submit" class="btn btn-primary" style="width:100%;">Add Bill Reminder</button>
+      </div>
+    </form>
+
+    {% if bills %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Bill</th>
+              <th>Due Day</th>
+              <th>Amount</th>
+              <th>Status ({{ selected_month }})</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for bill in bills %}
+              <tr>
+                <td><strong>{{ bill.title }}</strong><div style="font-size:12px;color:var(--muted);">{{ bill.category }}</div></td>
+                <td class="num">Day {{ bill.due_day }}</td>
+                <td class="num">{{ user_currency }}{{ "%.2f"|format(bill.amount) }}</td>
+                <td>
+                  {% if bill.last_paid_month == selected_month %}
+                    <span class="badge badge-green">Paid</span>
+                  {% else %}
+                    <span class="badge badge-gold">Due</span>
+                  {% endif %}
+                </td>
+                <td>
+                  <div style="display:flex;gap:6px;">
+                    {% if bill.last_paid_month != selected_month %}
+                      <form method="POST" action="{{ url_for('pay_bill', bill_id=bill.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <input type="hidden" name="month" value="{{ selected_month }}">
+                        <button type="submit" class="btn btn-primary btn-sm">Pay &amp; Log</button>
+                      </form>
+                    {% endif %}
+                    <form method="POST" action="{{ url_for('delete_bill', bill_id=bill.id) }}">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                      <input type="hidden" name="month" value="{{ selected_month }}">
+                      <button type="submit" class="btn btn-danger btn-sm">Remove</button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p style="color:var(--muted);font-size:13.5px;">No recurring bill reminders added yet.</p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">CSV Bulk Import &amp; Export</h2>
+      <p class="card-subtitle">Upload a CSV file to add many transactions at once, or export a backup</p>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('download_sample_csv') }}">Download Sample CSV</a>
+      <a class="btn btn-gold btn-sm" href="{{ url_for('export_csv') }}">Export All Data (CSV)</a>
+    </div>
+  </div>
+
+  <form method="POST" action="{{ url_for('import_csv') }}" enctype="multipart/form-data" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="file" name="csv_file" accept=".csv" required style="max-width:360px;">
+    <button type="submit" class="btn btn-primary">Upload &amp; Import CSV</button>
+    <span style="font-size:13px;color:var(--muted);">Columns: <code>date,title,amount,category,transaction_type,payment_method,note</code> (category auto-fills if blank).</span>
+  </form>
+</div>
+{% endblock %}

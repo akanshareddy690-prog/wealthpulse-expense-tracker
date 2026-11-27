@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Money Hub - WealthPulse{% endblock %}
+
+{% block content %}
+<section class="money-hero">
+  <div>
+    <h1>Welcome, {{ user_name }}!</h1>
+    <p>Your personal money command center for <strong>{{ current_month }}</strong>. Every transaction, budget, and forecast is private to your account.</p>
+  </div>
+  <div class="hero-controls">
+    <a class="btn btn-gold" href="{{ url_for('dashboard') }}">Open Real-Time Dashboard</a>
+    <a class="btn btn-outline" href="{{ url_for('insights') }}">AI Forecast &amp; Tips</a>
+  </div>
+</section>
+
+<section class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-top">
+      <span class="kpi-label">This Month Income</span>
+      <span class="coin-icon">{{ user_currency }}</span>
+    </div>
+    <p class="kpi-value num">{{ user_currency }}{{ "%.2f"|format(month_income) }}</p>
+    <span class="kpi-sub">Recorded inflows in {{ current_month }}</span>
+  </div>
+  <div class="kpi-card expense">
+    <div class="kpi-top">
+      <span class="kpi-label">This Month Expenses</span>
+      <span class="coin-icon">-{{ user_currency }}</span>
+    </div>
+    <p class="kpi-value num">{{ user_currency }}{{ "%.2f"|format(month_expenses) }}</p>
+    <span class="kpi-sub">Total spending so far</span>
+  </div>
+  <div class="kpi-card balance">
+    <div class="kpi-top">
+      <span class="kpi-label">Current Net Balance</span>
+      <span class="coin-icon">=</span>
+    </div>
+    <p class="kpi-value num">{{ user_currency }}{{ "%.2f"|format(month_balance) }}</p>
+    <span class="kpi-sub">Total transactions logged: {{ tx_count }}</span>
+  </div>
+  <div class="kpi-card predict">
+    <div class="kpi-top">
+      <span class="kpi-label">Pending Bills</span>
+      <span class="coin-icon">!</span>
+    </div>
+    <p class="kpi-value num">{{ due_bills_count }}</p>
+    <span class="kpi-sub">Active bill reminders due this month</span>
+  </div>
+</section>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Quick Start for Beginners &amp; Demos</h2>
+        <p class="card-subtitle">Explore charts, predictions, and 50/30/20 scores right away</p>
+      </div>
+      <span class="badge badge-gold">1-Click Setup</span>
+    </div>
+    <p style="font-size:14.5px;color:#334155;margin-top:0;">
+      {% if tx_count == 0 %}
+        Your account is brand new! You can start adding your own real transactions on the Dashboard, or load 6 months of realistic sample data to test the forecasting models immediately.
+      {% else %}
+        You currently have <strong>{{ tx_count }}</strong> transaction(s) in your account. You can jump into your Dashboard or append 6 months of sample data for testing.
+      {% endif %}
+    </p>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:14px;">
+      <a class="btn btn-primary" href="{{ url_for('dashboard') }}">Go to Dashboard</a>
+      <form method="POST" action="{{ url_for('load_demo_data') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="btn btn-gold">Load 6-Month Sample Data</button>
+      </form>
+      <a class="btn btn-secondary" href="{{ url_for('budgets_page') }}">Import CSV / Set Budgets</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Personal Currency &amp; Savings Goal</h2>
+        <p class="card-subtitle">Customize how your money figures are displayed</p>
+      </div>
+      <span class="badge badge-green">Account Preferences</span>
+    </div>
+    <form method="POST" action="{{ url_for('update_settings') }}" class="form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div>
+        <label class="field-label" for="currency_pref">Currency Symbol</label>
+        <select id="currency_pref" name="currency">
+          {% for sym in allowed_currencies %}
+            <option value="{{ sym }}" {% if user_currency == sym %}selected{% endif %}>{{ sym }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="field-label" for="savings_goal">Monthly Savings Target ({{ user_currency }})</label>
+        <input id="savings_goal" type="number" step="0.01" min="0" name="monthly_savings_goal" value="{{ '%.2f'|format(savings_goal) }}">
+      </div>
+      <div class="form-full">
+        <button type="submit" class="btn btn-primary">Save Preferences</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

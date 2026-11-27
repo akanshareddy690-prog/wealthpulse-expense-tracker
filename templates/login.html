@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login - WealthPulse Personal Expense Analysis</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="auth-page">
+  <div class="coin-rain-bg" aria-hidden="true">
+    <span class="drop-coin c1">&#8377;</span>
+    <span class="drop-coin c3">$</span>
+    <span class="drop-coin c5">&#8377;</span>
+    <span class="drop-coin c7">&#8364;</span>
+    <span class="drop-coin c8">&#8377;</span>
+    <span class="drop-coin c10">$</span>
+  </div>
+
+  <div class="auth-shell">
+    <div class="auth-visual">
+      <div class="coin-rain" aria-hidden="true">
+        <span class="drop-coin c1">&#8377;</span>
+        <span class="drop-coin c2">$</span>
+        <span class="drop-coin c3">&#8377;</span>
+        <span class="drop-coin c4">&#8364;</span>
+        <span class="drop-coin c5">&#8377;</span>
+        <span class="drop-coin c6">$</span>
+        <span class="drop-coin c7">&#8377;</span>
+        <span class="drop-coin c8">&#9733;</span>
+        <span class="drop-coin c9">&#8377;</span>
+        <span class="drop-coin c10">$</span>
+      </div>
+
+      <div class="auth-visual-content">
+        <div class="brand">
+          <span class="brand-badge" aria-hidden="true">
+            <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <ellipse cx="12" cy="6.5" rx="7" ry="2.8"></ellipse>
+              <path d="M5 6.5v4c0 1.55 3.13 2.8 7 2.8s7-1.25 7-2.8v-4"></path>
+              <path d="M5 10.5v4c0 1.55 3.13 2.8 7 2.8s7-1.25 7-2.8v-4"></path>
+              <path d="M5 14.5v3c0 1.55 3.13 2.8 7 2.8s7-1.25 7-2.8v-3"></path>
+            </svg>
+          </span>
+          <span>WealthPulse</span>
+        </div>
+        <h2>Smart Money Tracking &amp; Budget Forecasting</h2>
+        <p>Your private vault for daily expenses, monthly budgets, and smart spending forecasts.</p>
+      </div>
+
+      <div class="auth-visual-content" style="margin-top:24px;font-size:12.5px;color:#fde68a;">
+        Real-Time Personal Expense Analysis &amp; Budget Prediction
+      </div>
+    </div>
+
+    <div class="auth-card">
+      <h1>Welcome Back</h1>
+      <p class="auth-sub">Sign in to open your personal money dashboard</p>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="flash-stack">
+            {% for category, message in messages %}
+              <div class="flash {% if category == 'error' %}error{% endif %}">{{ message }}</div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+
+      <form method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div style="margin-bottom:14px;">
+          <label class="field-label" for="email">Email Address</label>
+          <input id="email" type="email" name="email" placeholder="you@example.com" required autocomplete="email">
+        </div>
+        <div style="margin-bottom:18px;">
+          <label class="field-label" for="password">Password</label>
+          <input id="password" type="password" name="password" placeholder="Enter your password" required autocomplete="current-password">
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%;padding:12px;">Log In to My Vault</button>
+      </form>
+
+      <p style="text-align:center;margin-top:20px;font-size:14px;color:#64748b;">
+        New here? <a href="{{ url_for('register') }}"><strong>Create a free account</strong></a>
+      </p>
+    </div>
+  </div>
+</body>
+</html>

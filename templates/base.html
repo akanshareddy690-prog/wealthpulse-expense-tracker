@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}WealthPulse - Personal Expense Analysis{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {% block head_extra %}{% endblock %}
+</head>
+<body data-user-id="{{ session.get('user_id', 'guest') }}" data-csrf-token="{{ csrf_token }}">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="{{ url_for('home') }}">
+        <span class="brand-badge" aria-hidden="true">
+          <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <ellipse cx="12" cy="6.5" rx="7" ry="2.8"></ellipse>
+            <path d="M5 6.5v4c0 1.55 3.13 2.8 7 2.8s7-1.25 7-2.8v-4"></path>
+            <path d="M5 10.5v4c0 1.55 3.13 2.8 7 2.8s7-1.25 7-2.8v-4"></path>
+            <path d="M5 14.5v3c0 1.55 3.13 2.8 7 2.8s7-1.25 7-2.8v-3"></path>
+          </svg>
+        </span>
+        <span>WealthPulse</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Main navigation">
+        <a class="nav-link {% if request.endpoint == 'home' %}active{% endif %}" href="{{ url_for('home') }}">Home</a>
+        <a class="nav-link {% if request.endpoint == 'dashboard' %}active{% endif %}" href="{{ url_for('dashboard') }}">Dashboard</a>
+        <a class="nav-link {% if request.endpoint == 'budgets_page' %}active{% endif %}" href="{{ url_for('budgets_page') }}">Budgets &amp; Bills</a>
+        <a class="nav-link {% if request.endpoint == 'insights' %}active{% endif %}" href="{{ url_for('insights') }}">AI Forecast &amp; Tips</a>
+      </nav>
+
+      <div class="nav-right">
+        <button id="network-status-pill" type="button" class="status-pill">Online Sync Ready</button>
+        <span class="user-chip">{{ user_name }} ({{ user_currency }})</span>
+        <a class="btn-logout" href="{{ url_for('logout') }}">Log Out</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="offline-banner" class="offline-banner" role="status">
+      <div>
+        <strong>Offline Draft Queue:</strong>
+        <span id="offline-count">0</span> transaction(s) stored locally in your browser and ready to sync when online.
+      </div>
+      <button id="sync-offline-btn" type="button" class="btn btn-gold btn-sm">Sync Drafts Now</button>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-stack">
+          {% for category, message in messages %}
+            <div class="flash {% if category == 'error' %}error{% endif %}">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

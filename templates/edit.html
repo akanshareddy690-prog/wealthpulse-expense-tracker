@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Edit Transaction - WealthPulse{% endblock %}
+
+{% block content %}
+<section class="money-hero">
+  <div>
+    <h1>Edit Transaction</h1>
+    <p>Update transaction details safely—your analytics and budget bars recalculate automatically.</p>
+  </div>
+  <div class="hero-controls">
+    <a class="btn btn-outline" href="{{ url_for('dashboard', month=transaction.date[:7]) }}">&larr; Back to Dashboard</a>
+  </div>
+</section>
+
+<div class="card" style="max-width:700px;margin:0 auto;">
+  <div class="card-header">
+    <h2 class="card-title">Update Entry #{{ transaction.id }}</h2>
+    <span class="badge badge-slate">{{ transaction.date }}</span>
+  </div>
+
+  <form method="POST" class="form-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+    <div class="form-full">
+      <label class="field-label" for="tx_title">Title / Description</label>
+      <input id="tx_title" type="text" name="title" value="{{ transaction.title }}" required maxlength="120">
+    </div>
+
+    <div>
+      <label class="field-label" for="transaction_type">Type</label>
+      <select id="transaction_type" name="transaction_type" required>
+        <option value="Expense" {% if transaction.transaction_type == 'Expense' %}selected{% endif %}>Expense (-)</option>
+        <option value="Income" {% if transaction.transaction_type == 'Income' %}selected{% endif %}>Income (+)</option>
+      </select>
+    </div>
+
+    <div>
+      <label class="field-label" for="amount">Amount ({{ user_currency }})</label>
+      <input id="amount" type="number" name="amount" step="0.01" min="0.01" value="{{ transaction.amount }}" required>
+    </div>
+
+    <div>
+      <label class="field-label" for="category">Category</label>
+      <select id="category" name="category" required>
+        <optgroup label="Expense Categories">
+          {% for cat in expense_categories %}
+            <option value="{{ cat }}" {% if transaction.category == cat %}selected{% endif %}>{{ cat }}</option>
+          {% endfor %}
+        </optgroup>
+        <optgroup label="Income Categories">
+          {% for cat in income_categories %}
+            <option value="{{ cat }}" {% if transaction.category == cat %}selected{% endif %}>{{ cat }}</option>
+          {% endfor %}
+        </optgroup>
+      </select>
+    </div>
+
+    <div>
+      <label class="field-label" for="tx_date">Date</label>
+      <input id="tx_date" type="date" name="date" value="{{ transaction.date }}" required>
+    </div>
+
+    <div>
+      <label class="field-label" for="payment_method">Payment Method</label>
+      <select id="payment_method" name="payment_method">
+        {% for pm in payment_methods %}
+          <option value="{{ pm }}" {% if (transaction.payment_method or 'UPI') == pm %}selected{% endif %}>{{ pm }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div>
+      <label class="field-label" for="note">Note (Optional)</label>
+      <input id="note" type="text" name="note" value="{{ transaction.note or '' }}" maxlength="200">
+    </div>
+
+    <div class="form-full" style="display:flex;gap:12px;margin-top:8px;">
+      <button type="submit" class="btn btn-primary" style="flex:1;">Save Changes</button>
+      <a class="btn btn-secondary" href="{{ url_for('dashboard', month=transaction.date[:7]) }}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}
