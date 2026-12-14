@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}WealthPulse - Personal Expense Analysis{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%2310b981' stroke='%23064e3b' stroke-width='4'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='Segoe UI,Arial' font-size='28' font-weight='bold' fill='%23022c22'%3E%E2%82%B9%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   {% block head_extra %}{% endblock %}
 </head>
@@ -31,12 +32,12 @@
           <a class="nav-link {% if request.endpoint == 'home' %}active{% endif %}" href="{{ url_for('home') }}">Home</a>
           <a class="nav-link {% if request.endpoint == 'dashboard' %}active{% endif %}" href="{{ url_for('dashboard') }}">Dashboard</a>
           <a class="nav-link {% if request.endpoint == 'budgets_page' %}active{% endif %}" href="{{ url_for('budgets_page') }}">Budgets &amp; Bills</a>
-          <a class="nav-link {% if request.endpoint == 'insights' %}active{% endif %}" href="{{ url_for('insights') }}">AI Forecast &amp; Tips</a>
+          <a class="nav-link {% if request.endpoint == 'insights' %}active{% endif %}" href="{{ url_for('insights') }}">Forecast &amp; Tips</a>
         </nav>
 
         <div class="nav-right">
-          <button id="network-status-pill" type="button" class="status-pill">Online Sync Ready</button>
-          <span class="user-chip">{{ user_name }} ({{ user_currency }})</span>
+          <span id="network-status-pill" class="status-pill" aria-live="polite">Online</span>
+          <a class="user-chip" href="{{ url_for('account_page') }}" title="Account &amp; Security">{{ user_name }} ({{ user_currency }})</a>
           <a class="btn-logout" href="{{ url_for('logout') }}">Log Out</a>
         </div>
       </div>
@@ -46,10 +47,10 @@
   <main class="container">
     <div id="offline-banner" class="offline-banner" role="status">
       <div>
-        <strong>Offline Draft Queue:</strong>
-        <span id="offline-count">0</span> transaction(s) stored locally in your browser and ready to sync when online.
+        <strong>Offline Mode:</strong>
+        <span id="offline-count">0</span> transaction(s) saved locally and will sync when you are back online.
       </div>
-      <button id="sync-offline-btn" type="button" class="btn btn-gold btn-sm">Sync Drafts Now</button>
+      <button id="sync-offline-btn" type="button" class="btn btn-gold btn-sm">Sync Now</button>
     </div>
 
     {% with messages = get_flashed_messages(with_categories=true) %}

@@ -5,11 +5,11 @@
 <section class="money-hero">
   <div>
     <h1>Welcome, {{ user_name }}!</h1>
-    <p>Your personal money command center for <strong>{{ current_month }}</strong>. Every transaction, budget, and forecast is private to your account.</p>
+    <p>Track your monthly income, expenses, and budgets in one place for <strong>{{ current_month }}</strong>.</p>
   </div>
   <div class="hero-controls">
-    <a class="btn btn-gold" href="{{ url_for('dashboard') }}">Open Real-Time Dashboard</a>
-    <a class="btn btn-outline" href="{{ url_for('insights') }}">AI Forecast &amp; Tips</a>
+    <a class="btn btn-gold" href="{{ url_for('dashboard') }}">Open Dashboard</a>
+    <a class="btn btn-outline" href="{{ url_for('insights') }}">Forecast &amp; Tips</a>
   </div>
 </section>
 
@@ -19,24 +19,24 @@
       <span class="kpi-label">This Month Income</span>
       <span class="coin-icon">{{ user_currency }}</span>
     </div>
-    <p class="kpi-value num">{{ user_currency }}{{ "%.2f"|format(month_income) }}</p>
-    <span class="kpi-sub">Recorded inflows in {{ current_month }}</span>
+    <p class="kpi-value num">{{ user_currency }}{{ month_income|money }}</p>
+    <span class="kpi-sub">Income in {{ current_month }}</span>
   </div>
   <div class="kpi-card expense">
     <div class="kpi-top">
       <span class="kpi-label">This Month Expenses</span>
       <span class="coin-icon">-{{ user_currency }}</span>
     </div>
-    <p class="kpi-value num">{{ user_currency }}{{ "%.2f"|format(month_expenses) }}</p>
-    <span class="kpi-sub">Total spending so far</span>
+    <p class="kpi-value num">{{ user_currency }}{{ month_expenses|money }}</p>
+    <span class="kpi-sub">Spending in {{ current_month }}</span>
   </div>
   <div class="kpi-card balance">
     <div class="kpi-top">
       <span class="kpi-label">Current Net Balance</span>
       <span class="coin-icon">=</span>
     </div>
-    <p class="kpi-value num">{{ user_currency }}{{ "%.2f"|format(month_balance) }}</p>
-    <span class="kpi-sub">Total transactions logged: {{ tx_count }}</span>
+    <p class="kpi-value num">{{ user_currency }}{{ month_balance|money }}</p>
+    <span class="kpi-sub">{{ tx_count }} transaction(s) logged</span>
   </div>
   <div class="kpi-card predict">
     <div class="kpi-top">
@@ -44,7 +44,7 @@
       <span class="coin-icon">!</span>
     </div>
     <p class="kpi-value num">{{ due_bills_count }}</p>
-    <span class="kpi-sub">Active bill reminders due this month</span>
+    <span class="kpi-sub">Due this month</span>
   </div>
 </section>
 
@@ -52,35 +52,31 @@
   <div class="card">
     <div class="card-header">
       <div>
-        <h2 class="card-title">Quick Start for Beginners &amp; Demos</h2>
-        <p class="card-subtitle">Explore charts, predictions, and 50/30/20 scores right away</p>
+        <h2 class="card-title">Quick Start</h2>
+        <p class="card-subtitle">Manage your daily transactions, budgets, and CSV files</p>
       </div>
-      <span class="badge badge-gold">1-Click Setup</span>
+      <span class="badge badge-gold">Overview</span>
     </div>
     <p style="font-size:14.5px;color:#334155;margin-top:0;">
       {% if tx_count == 0 %}
-        Your account is brand new! You can start adding your own real transactions on the Dashboard, or load 6 months of realistic sample data to test the forecasting models immediately.
+        No transactions recorded yet. Add your first income or expense on the Dashboard, or import a CSV file.
       {% else %}
-        You currently have <strong>{{ tx_count }}</strong> transaction(s) in your account. You can jump into your Dashboard or append 6 months of sample data for testing.
+        You currently have <strong>{{ tx_count }}</strong> transaction(s) recorded. Open your Dashboard to add entries or check your monthly budgets.
       {% endif %}
     </p>
     <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:14px;">
       <a class="btn btn-primary" href="{{ url_for('dashboard') }}">Go to Dashboard</a>
-      <form method="POST" action="{{ url_for('load_demo_data') }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <button type="submit" class="btn btn-gold">Load 6-Month Sample Data</button>
-      </form>
-      <a class="btn btn-secondary" href="{{ url_for('budgets_page') }}">Import CSV / Set Budgets</a>
+      <a class="btn btn-secondary" href="{{ url_for('budgets_page') }}">Budgets, Bills &amp; CSV</a>
     </div>
   </div>
 
   <div class="card">
     <div class="card-header">
       <div>
-        <h2 class="card-title">Personal Currency &amp; Savings Goal</h2>
-        <p class="card-subtitle">Customize how your money figures are displayed</p>
+        <h2 class="card-title">Currency &amp; Savings Goal</h2>
+        <p class="card-subtitle">Choose your currency and monthly savings target</p>
       </div>
-      <span class="badge badge-green">Account Preferences</span>
+      <span class="badge badge-green">Preferences</span>
     </div>
     <form method="POST" action="{{ url_for('update_settings') }}" class="form-grid">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -100,6 +96,17 @@
         <button type="submit" class="btn btn-primary">Save Preferences</button>
       </div>
     </form>
+    {% if savings_goal > 0 %}
+      <div class="progress-item" style="margin-top:16px;margin-bottom:0;padding-top:14px;border-top:1px solid var(--border);">
+        <div class="progress-head">
+          <span>{{ current_month }} Savings Goal Progress</span>
+          <span class="num">{{ user_currency }}{{ ([0, month_balance]|max)|money(0) }} / {{ user_currency }}{{ savings_goal|money(0) }} ({{ savings_goal_pct }}%)</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill {% if savings_goal_pct < 50 %}warn{% endif %}" style="width: {{ [100, savings_goal_pct]|min }}%;"></div>
+        </div>
+      </div>
+    {% endif %}
   </div>
 </div>
 {% endblock %}

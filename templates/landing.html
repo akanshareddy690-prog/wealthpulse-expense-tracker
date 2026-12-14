@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WealthPulse - Track Expenses &amp; Monthly Budgets</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%2310b981' stroke='%23064e3b' stroke-width='4'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='Segoe UI,Arial' font-size='28' font-weight='bold' fill='%23022c22'%3E%E2%82%B9%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="{{ url_for('index') }}">
+        <span class="brand-badge" aria-hidden="true">
+          <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <ellipse cx="12" cy="6.5" rx="7" ry="2.8"></ellipse>
+            <path d="M5 6.5v4c0 1.55 3.13 2.8 7 2.8s7-1.25 7-2.8v-4"></path>
+            <path d="M5 10.5v4c0 1.55 3.13 2.8 7 2.8s7-1.25 7-2.8v-4"></path>
+            <path d="M5 14.5v3c0 1.55 3.13 2.8 7 2.8s7-1.25 7-2.8v-3"></path>
+          </svg>
+        </span>
+        <span>WealthPulse</span>
+      </a>
+      <div class="nav-right">
+        <a class="btn btn-outline btn-sm" href="{{ url_for('login') }}">Log In</a>
+        <a class="btn btn-gold btn-sm" href="{{ url_for('register') }}">Create Account</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-stack">
+          {% for category, message in messages %}
+            <div class="flash {% if category == 'error' %}error{% endif %}">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <section class="money-hero" style="padding:36px 32px;">
+      <div style="max-width:640px;">
+        <h1 style="font-size:32px;margin-bottom:10px;">Simple Expense Tracking &amp; Monthly Budgets</h1>
+        <p style="font-size:16px;color:#cbd5e1;">Log daily income and expenses, set spending limits, track recurring bills, and plan your 50/30/20 budget in one private workspace.</p>
+      </div>
+      <div class="hero-controls">
+        <a class="btn btn-gold" href="{{ url_for('register') }}">Get Started Free</a>
+        <a class="btn btn-outline" href="{{ url_for('login') }}">Log In</a>
+      </div>
+    </section>
+
+    <section class="grid-3">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Daily Tracking</h2>
+          <span class="badge badge-green">Fast</span>
+        </div>
+        <p style="margin:0;font-size:14.5px;color:var(--slate);">
+          Record transactions in seconds with automatic category suggestions, search filters, and CSV import/export.
+        </p>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Budgets &amp; Bills</h2>
+          <span class="badge badge-gold">On Time</span>
+        </div>
+        <p style="margin:0;font-size:14.5px;color:var(--slate);">
+          Set overall or per-category monthly caps, track savings goals, and log recurring bills in one click.
+        </p>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">50/30/20 Plan</h2>
+          <span class="badge badge-blue">Clear</span>
+        </div>
+        <p style="margin:0;font-size:14.5px;color:var(--slate);">
+          See how your money splits across Essentials, Lifestyle, and Savings, plus next-month spending estimates.
+        </p>
+      </div>
+    </section>
+
+    <footer style="text-align:center;font-size:13px;color:var(--muted);padding-top:12px;">
+      Private per-user ledger &middot; Works on desktop, tablet, and mobile &middot; Export your data anytime via CSV
+    </footer>
+  </main>
+</body>
+</html>

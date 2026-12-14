@@ -4,8 +4,8 @@
 {% block content %}
 <section class="money-hero">
   <div>
-    <h1>Real-Time Money Dashboard</h1>
-    <p>Tracking <strong>{{ selected_month }}</strong> &middot; Live cashflow, budget limits, and next-month expense prediction.</p>
+    <h1>Money Dashboard</h1>
+    <p>Viewing <strong>{{ selected_month }}</strong> &middot; Income, expenses, budgets, and next-month estimate.</p>
   </div>
   <div class="hero-controls">
     <form method="GET" action="{{ url_for('dashboard') }}" style="display:flex;gap:8px;align-items:center;">
@@ -28,12 +28,12 @@
   </div>
   <div style="display:flex;gap:10px;flex-wrap:wrap;">
     {% for bill in due_bills %}
-      <form method="POST" action="{{ url_for('pay_bill', bill_id=bill.id) }}" style="display:inline-flex;align-items:center;gap:8px;background:#ffffff;padding:7px 12px;border-radius:10px;border:1px solid #fcd34d;">
+      <form method="POST" action="{{ url_for('pay_bill', bill_id=bill.id) }}" style="display:inline-flex;align-items:center;gap:8px;background:#ffffff;padding:7px 12px;border-radius:10px;border:1px solid #c7d2fe;">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="month" value="{{ selected_month }}">
         <span style="font-size:13.5px;">
           <strong>{{ bill.title }}</strong> (Day {{ bill.due_day }}) &middot;
-          <span class="num">{{ user_currency }}{{ "%.2f"|format(bill.amount) }}</span>
+          <span class="num">{{ user_currency }}{{ bill.amount|money }}</span>
         </span>
         <button type="submit" class="btn btn-primary btn-sm">Pay &amp; Log</button>
       </form>
@@ -48,8 +48,8 @@
       <span class="kpi-label">Monthly Income</span>
       <span class="coin-icon">{{ user_currency }}</span>
     </div>
-    <p class="kpi-value num">{{ user_currency }}{{ "%.2f"|format(total_income) }}</p>
-    <span class="kpi-sub">Total inflows in {{ selected_month }}</span>
+    <p class="kpi-value num">{{ user_currency }}{{ total_income|money }}</p>
+    <span class="kpi-sub">Total income in {{ selected_month }}</span>
   </div>
 
   <div class="kpi-card expense">
@@ -57,12 +57,12 @@
       <span class="kpi-label">Monthly Expenses</span>
       <span class="coin-icon">-{{ user_currency }}</span>
     </div>
-    <p class="kpi-value num">{{ user_currency }}{{ "%.2f"|format(total_expenses) }}</p>
+    <p class="kpi-value num">{{ user_currency }}{{ total_expenses|money }}</p>
     <span class="kpi-sub">
       {% if overall_budget > 0 %}
-        {{ overall_pct }}% of {{ user_currency }}{{ "%.0f"|format(overall_budget) }} budget
+        {{ overall_pct }}% of {{ user_currency }}{{ overall_budget|money(0) }} budget
       {% else %}
-        No monthly limit set yet
+        No monthly budget set
       {% endif %}
     </span>
   </div>
@@ -72,23 +72,28 @@
       <span class="kpi-label">Net Balance</span>
       <span class="coin-icon">=</span>
     </div>
-    <p class="kpi-value num" style="color: {% if balance >= 0 %}var(--coin-gold-dark){% else %}var(--coral){% endif %};">
-      {{ user_currency }}{{ "%.2f"|format(balance) }}
+    <p class="kpi-value num" style="color: {% if balance >= 0 %}var(--emerald){% else %}var(--coral){% endif %};">
+      {{ user_currency }}{{ balance|money }}
     </p>
     <span class="kpi-sub">Income minus expenses</span>
   </div>
 
   <div class="kpi-card predict">
     <div class="kpi-top">
-      <span class="kpi-label">Predicted Next Month</span>
-      <span class="coin-icon">AI</span>
+      <span class="kpi-label">Next Month Estimate</span>
+      <span class="coin-icon">&#9733;</span>
     </div>
-    <p class="kpi-value num">{{ user_currency }}{{ "%.2f"|format(predicted_expense) }}</p>
+    <p class="kpi-value num">{{ user_currency }}{{ predicted_expense|money }}</p>
     <span class="kpi-sub">
-      Confidence: <strong>{{ prediction.confidence }}</strong>
-      {% if prediction.trend_direction == 'up' %}(Trending Up)
-      {% elif prediction.trend_direction == 'down' %}(Trending Down)
-      {% else %}(Stable){% endif %}
+      {% if prediction.months_analyzed == 0 %}
+        Add expenses to estimate
+      {% elif prediction.trend_direction == 'up' %}
+        Trending up &middot; {{ prediction.confidence }} confidence
+      {% elif prediction.trend_direction == 'down' %}
+        Trending down &middot; {{ prediction.confidence }} confidence
+      {% else %}
+        Steady &middot; {{ prediction.confidence }} confidence
+      {% endif %}
     </span>
   </div>
 </section>
@@ -97,10 +102,10 @@
   <div class="card">
     <div class="card-header">
       <div>
-        <h2 class="card-title">Quick Add Transaction</h2>
-        <p class="card-subtitle">Smart category suggestions &amp; automatic offline draft saving</p>
+        <h2 class="card-title">Add Transaction</h2>
+        <p class="card-subtitle">Categories auto-suggest as you type</p>
       </div>
-      <span class="badge badge-green">Real-Time</span>
+      <span class="badge badge-green">Quick Entry</span>
     </div>
 
     <form id="quick-add-form" method="POST" action="{{ url_for('add') }}" class="form-grid">
@@ -168,38 +173,53 @@
   <div class="card">
     <div class="card-header">
       <div>
-        <h2 class="card-title">Budget Watch &amp; Money Health</h2>
-        <p class="card-subtitle">50/30/20 Money Health score + real-time budget comparison</p>
+        <h2 class="card-title">Budget &amp; Health Summary</h2>
+        <p class="card-subtitle">{{ selected_month }} limits &amp; status</p>
       </div>
-      <span class="badge {% if health.score >= 70 %}badge-green{% elif health.score >= 45 %}badge-gold{% else %}badge-red{% endif %}">
-        Score: {{ health.score }}/100 ({{ health.grade }})
-      </span>
+      {% if health.score == 0 %}
+        <span class="badge badge-slate">No Data Yet</span>
+      {% else %}
+        <span class="badge {% if health.score >= 70 %}badge-green{% elif health.score >= 45 %}badge-gold{% else %}badge-red{% endif %}">
+          Health: {{ health.score }}/100 ({{ health.grade }})
+        </span>
+      {% endif %}
     </div>
 
     {% if overall_budget > 0 %}
       {% set ov_status = 'over' if overall_pct > 100 else ('warn' if overall_pct >= 80 else 'ok') %}
       <div class="progress-item">
         <div class="progress-head">
-          <span>Monthly Overall Budget</span>
-          <span class="num">{{ user_currency }}{{ "%.0f"|format(total_expenses) }} / {{ user_currency }}{{ "%.0f"|format(overall_budget) }} ({{ overall_pct }}%)</span>
+          <span>Monthly Budget</span>
+          <span class="num">{{ user_currency }}{{ total_expenses|money(0) }} / {{ user_currency }}{{ overall_budget|money(0) }} ({{ overall_pct }}%)</span>
         </div>
         <div class="progress-track">
           <div class="progress-fill {{ ov_status }}" style="width: {{ [100, overall_pct]|min }}%;"></div>
         </div>
       </div>
     {% else %}
-      <div style="background:#f8fafc;padding:12px;border-radius:10px;margin-bottom:14px;font-size:13.5px;color:#475569;">
-        No overall monthly budget set for <strong>{{ selected_month }}</strong>.
-        <a href="{{ url_for('budgets_page', month=selected_month) }}"><strong>Set a budget</strong></a> or auto-apply AI predictions!
+      <div style="background:#f8fafc;padding:10px 12px;border-radius:10px;margin-bottom:14px;font-size:13.5px;color:#475569;">
+        No budget set yet. <a href="{{ url_for('budgets_page', month=selected_month) }}"><strong>Set a budget</strong></a>
+      </div>
+    {% endif %}
+
+    {% if savings_goal > 0 %}
+      <div class="progress-item">
+        <div class="progress-head">
+          <span>Savings Goal</span>
+          <span class="num">{{ user_currency }}{{ health.savings_total|money(0) }} / {{ user_currency }}{{ savings_goal|money(0) }} ({{ savings_goal_pct }}%)</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill {% if savings_goal_pct < 50 %}warn{% endif %}" style="width: {{ [100, savings_goal_pct]|min }}%;"></div>
+        </div>
       </div>
     {% endif %}
 
     {% if category_budgets %}
-      {% for cb in category_budgets[:4] %}
+      {% for cb in category_budgets[:3] %}
         <div class="progress-item">
           <div class="progress-head">
             <span>{{ cb.category }}</span>
-            <span class="num">{{ user_currency }}{{ "%.0f"|format(cb.spent) }} / {{ user_currency }}{{ "%.0f"|format(cb.limit) }} ({{ cb.pct }}%)</span>
+            <span class="num">{{ user_currency }}{{ cb.spent|money(0) }} / {{ user_currency }}{{ cb.limit|money(0) }} ({{ cb.pct }}%)</span>
           </div>
           <div class="progress-track">
             <div class="progress-fill {{ cb.status }}" style="width: {{ cb.bar_pct }}%;"></div>
@@ -208,16 +228,9 @@
       {% endfor %}
     {% endif %}
 
-    <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <strong style="font-size:14px;">Money Coaching Tips</strong>
-        <a href="{{ url_for('insights', month=selected_month) }}" style="font-size:13px;font-weight:700;">Full 50/30/20 Breakdown &rarr;</a>
-      </div>
-      <ul class="tips-list">
-        {% for tip in health.tips[:3] %}
-          <li>{{ tip }}</li>
-        {% endfor %}
-      </ul>
+    <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+      <span style="font-size:13.5px;color:var(--slate);">{{ health.tips[0] if health.tips else '' }}</span>
+      <a href="{{ url_for('insights', month=selected_month) }}" style="font-size:13px;font-weight:700;white-space:nowrap;">Full Breakdown &rarr;</a>
     </div>
   </div>
 </div>
@@ -242,16 +255,16 @@
   <div class="card">
     <div class="card-header">
       <div>
-        <h2 class="card-title">Monthly Cashflow &amp; Next-Month Forecast</h2>
-        <p class="card-subtitle">Historical Income vs. Expense + AI predicted next month</p>
+        <h2 class="card-title">Monthly Cashflow &amp; Estimate</h2>
+        <p class="card-subtitle">Income vs. expenses and next-month estimate</p>
       </div>
-      <a class="badge badge-gold" href="{{ url_for('insights') }}">Compare 3 Models</a>
+      <a class="badge badge-gold" href="{{ url_for('insights', month=selected_month) }}">View Forecast</a>
     </div>
     <div class="chart-box">
       {% if monthly_labels %}
         <canvas id="monthlyChart"></canvas>
       {% else %}
-        <p style="color:var(--muted);text-align:center;padding-top:95px;">Log transactions or load sample data on the Home page to view your trend chart.</p>
+        <p style="color:var(--muted);text-align:center;padding-top:95px;">Add transactions above to view your monthly trend chart.</p>
       {% endif %}
     </div>
   </div>
@@ -260,25 +273,28 @@
 <div class="card">
   <div class="card-header">
     <div>
-      <h2 class="card-title">Transaction Ledger ({{ selected_month }})</h2>
-      <p class="card-subtitle">Showing {{ transactions|length }} matching transaction(s)</p>
+      <h2 class="card-title">Transactions ({{ selected_month }})</h2>
+      <p class="card-subtitle">Showing {{ transactions|length }} transaction(s)</p>
     </div>
 
     <form method="GET" action="{{ url_for('dashboard') }}" class="filter-bar">
       <input type="hidden" name="month" value="{{ selected_month }}">
-      <input type="text" name="q" value="{{ search_query }}" placeholder="Search title or note...">
-      <select name="type">
+      <input type="text" name="q" value="{{ search_query }}" placeholder="Search title or note..." aria-label="Search transactions">
+      <select name="type" onchange="this.form.submit()" aria-label="Filter by type">
         <option value="All" {% if filter_type == 'All' %}selected{% endif %}>All Types</option>
         <option value="Expense" {% if filter_type == 'Expense' %}selected{% endif %}>Expense</option>
         <option value="Income" {% if filter_type == 'Income' %}selected{% endif %}>Income</option>
       </select>
-      <select name="category">
+      <select name="category" onchange="this.form.submit()" aria-label="Filter by category">
         <option value="All">All Categories</option>
         {% for cat in expense_categories + income_categories %}
           <option value="{{ cat }}" {% if filter_category == cat %}selected{% endif %}>{{ cat }}</option>
         {% endfor %}
       </select>
       <button type="submit" class="btn btn-secondary btn-sm">Filter</button>
+      {% if search_query or filter_type != 'All' or filter_category != 'All' %}
+        <a class="btn btn-secondary btn-sm" href="{{ url_for('dashboard', month=selected_month) }}">Reset</a>
+      {% endif %}
     </form>
   </div>
 
@@ -314,12 +330,12 @@
                 </span>
               </td>
               <td class="num {% if tx.transaction_type == 'Income' %}amt-income{% else %}amt-expense{% endif %}">
-                {% if tx.transaction_type == 'Income' %}+{% else %}-{% endif %}{{ user_currency }}{{ "%.2f"|format(tx.amount) }}
+                {% if tx.transaction_type == 'Income' %}+{% else %}-{% endif %}{{ user_currency }}{{ tx.amount|money }}
               </td>
               <td>
                 <div style="display:flex;gap:6px;">
                   <a class="btn btn-secondary btn-sm" href="{{ url_for('edit', transaction_id=tx.id) }}">Edit</a>
-                  <form method="POST" action="{{ url_for('delete', transaction_id=tx.id) }}" onsubmit="return confirm('Delete this transaction?');">
+                  <form method="POST" action="{{ url_for('delete', transaction_id=tx.id) }}" data-tx-title="{{ tx.title }}" onsubmit="return confirm('Delete ' + this.dataset.txTitle + '?');">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <button type="submit" class="btn btn-danger btn-sm">Delete</button>
                   </form>
@@ -331,7 +347,11 @@
       </table>
     {% else %}
       <p style="text-align:center;color:var(--muted);padding:26px 0;">
-        No transactions found for {{ selected_month }}. Use <strong>Quick Add Transaction</strong> above or <a href="{{ url_for('home') }}">load sample data</a>!
+        {% if search_query or filter_type != 'All' or filter_category != 'All' %}
+          No matching transactions found. <a href="{{ url_for('dashboard', month=selected_month) }}"><strong>Reset filters</strong></a>
+        {% else %}
+          No transactions found for {{ selected_month }}. Use <strong>Add Transaction</strong> above to get started.
+        {% endif %}
       </p>
     {% endif %}
   </div>
@@ -339,10 +359,13 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/chart.umd.min.js') }}"></script>
 <script>
 (function () {
   if (typeof Chart === "undefined") return;
+
+  const currencySym = {{ user_currency | tojson }};
+  const fmtMoney = (v) => currencySym + Number(v || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
 
   const catLabels = {{ category_labels | tojson }};
   const catValues = {{ category_values | tojson }};
@@ -356,8 +379,8 @@
         datasets: [{
           data: catValues,
           backgroundColor: [
-            "#d97706", "#f59e0b", "#92400e", "#dc2626",
-            "#475569", "#b45309", "#ea580c", "#1d4ed8"
+            "#4f46e5", "#10b981", "#0ea5e9", "#f43f5e",
+            "#8b5cf6", "#f59e0b", "#14b8a6", "#64748b"
           ],
           borderWidth: 2,
           borderColor: "#ffffff"
@@ -367,7 +390,12 @@
         responsive: true,
         maintainAspectRatio: false,
         plugins: {
-          legend: { position: window.innerWidth < 640 ? "bottom" : "right" }
+          legend: { position: window.innerWidth < 640 ? "bottom" : "right" },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => `${ctx.label}: ${fmtMoney(ctx.parsed)}`
+            }
+          }
         }
       }
     });
@@ -380,7 +408,7 @@
   const monthlyCanvas = document.getElementById("monthlyChart");
 
   if (monthlyCanvas && mLabels.length > 0) {
-    const labelsWithNext = [...mLabels, "Next (AI Forecast)"];
+    const labelsWithNext = [...mLabels, "Next Month (Est.)"];
     const incomeWithNext = [...mIncome, null];
     const expenseWithNext = [...mExpense, null];
     const forecastSeries = new Array(mLabels.length).fill(null);
@@ -394,19 +422,19 @@
           {
             label: "Income",
             data: incomeWithNext,
-            backgroundColor: "rgba(217, 119, 6, 0.85)",
+            backgroundColor: "rgba(16, 185, 129, 0.88)",
             borderRadius: 6
           },
           {
             label: "Expenses",
             data: expenseWithNext,
-            backgroundColor: "rgba(220, 38, 38, 0.78)",
+            backgroundColor: "rgba(244, 63, 94, 0.82)",
             borderRadius: 6
           },
           {
-            label: "Predicted Expense",
+            label: "Estimated Expense",
             data: forecastSeries,
-            backgroundColor: "rgba(245, 158, 11, 0.9)",
+            backgroundColor: "rgba(79, 70, 229, 0.88)",
             borderRadius: 6
           }
         ]
@@ -414,8 +442,18 @@
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        plugins: {
+          tooltip: {
+            callbacks: {
+              label: (ctx) => `${ctx.dataset.label}: ${fmtMoney(ctx.parsed.y)}`
+            }
+          }
+        },
         scales: {
-          y: { beginAtZero: true }
+          y: {
+            beginAtZero: true,
+            ticks: { callback: (val) => fmtMoney(val) }
+          }
         }
       }
     });

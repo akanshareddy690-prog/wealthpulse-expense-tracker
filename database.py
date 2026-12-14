@@ -2,11 +2,16 @@ import os
 import sqlite3
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DATABASE = os.path.join(BASE_DIR, "expenses.db")
+DATABASE = os.environ.get("DATABASE_PATH", "").strip() or os.path.join(
+    BASE_DIR, "expenses.db"
+)
 
 
 def get_connection():
     """Return a SQLite connection with row dictionary access and foreign keys enabled."""
+    db_dir = os.path.dirname(os.path.abspath(DATABASE))
+    if db_dir:
+        os.makedirs(db_dir, exist_ok=True)
     connection = sqlite3.connect(DATABASE)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
@@ -47,6 +52,14 @@ def init_db():
             "monthly_savings_goal",
             "REAL NOT NULL DEFAULT 0",
         )
+        _ensure_column(connection, "users", "username", "TEXT")
+        _ensure_column(connection, "users", "phone", "TEXT")
+        _ensure_column(connection, "users", "google_sub", "TEXT")
+        _ensure_column(connection, "users", "security_question", "TEXT")
+        _ensure_column(connection, "users", "security_answer_hash", "TEXT")
+        _ensure_column(connection, "users", "recovery_code_hash", "TEXT")
+        _ensure_column(connection, "users", "reset_code_hash", "TEXT")
+        _ensure_column(connection, "users", "reset_code_expires", "TEXT")
 
         connection.execute("""
             CREATE TABLE IF NOT EXISTS transactions (
@@ -117,6 +130,18 @@ def init_db():
         connection.execute("""
             CREATE INDEX IF NOT EXISTS idx_bills_user_active
             ON recurring_bills(user_id, is_active)
+        """)
+        connection.execute("""
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username_unique
+            ON users(username) WHERE username IS NOT NULL AND username != ''
+        """)
+        connection.execute("""
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone_unique
+            ON users(phone) WHERE phone IS NOT NULL AND phone != ''
+        """)
+        connection.execute("""
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_sub_unique
+            ON users(google_sub) WHERE google_sub IS NOT NULL AND google_sub != ''
         """)
         connection.commit()
     finally:

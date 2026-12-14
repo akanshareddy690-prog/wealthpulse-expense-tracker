@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% block title %}Account &amp; Security - WealthPulse{% endblock %}
+
+{% block content %}
+<section class="money-hero">
+  <div>
+    <h1>Account &amp; Security</h1>
+    <p>Update your profile, login IDs, password, and recovery options for <strong>{{ account.email }}</strong>.</p>
+  </div>
+  <div class="hero-controls">
+    <a class="btn btn-outline" href="{{ url_for('home') }}">&larr; Back to Home</a>
+  </div>
+</section>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Profile &amp; Login Settings</h2>
+        <p class="card-subtitle">Manage display preferences, login options, and password</p>
+      </div>
+      <span class="badge {% if account.security_question or has_recovery_code %}badge-green{% else %}badge-gold{% endif %}">
+        {% if account.security_question or has_recovery_code %}Recovery Ready{% else %}Setup Recommended{% endif %}
+      </span>
+    </div>
+
+    <form method="POST" action="{{ url_for('update_account_security') }}" class="form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="action" value="save_security">
+
+      <div>
+        <label class="field-label" for="acc_name">Full Name</label>
+        <input id="acc_name" type="text" name="name" value="{{ account.name }}" required maxlength="100">
+      </div>
+      <div>
+        <label class="field-label" for="acc_currency">Currency</label>
+        <select id="acc_currency" name="currency">
+          {% for sym in allowed_currencies %}
+            <option value="{{ sym }}" {% if account.currency == sym %}selected{% endif %}>{{ sym }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div>
+        <label class="field-label" for="acc_goal">Monthly Savings Target ({{ user_currency }})</label>
+        <input id="acc_goal" type="number" step="0.01" min="0" name="monthly_savings_goal" value="{{ '%.2f'|format(account.monthly_savings_goal or 0) }}">
+      </div>
+      <div>
+        <label class="field-label" for="acc_username">Username (Optional Login ID)</label>
+        <input id="acc_username" type="text" name="username" value="{{ account.username or '' }}" placeholder="e.g., akanksha" maxlength="30">
+      </div>
+
+      <div class="form-full">
+        <label class="field-label" for="acc_phone">Phone Number (Optional Login ID)</label>
+        <input id="acc_phone" type="tel" name="phone" value="{{ account.phone or '' }}" placeholder="e.g., +919876543210" maxlength="20">
+      </div>
+
+      <div>
+        <label class="field-label" for="acc_question">Security Question</label>
+        <select id="acc_question" name="security_question">
+          {% for q in security_questions %}
+            <option value="{{ q }}" {% if account.security_question == q %}selected{% endif %}>{{ q }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="field-label" for="acc_answer">Security Answer {% if account.security_question %}(Leave blank to keep){% endif %}</label>
+        <input id="acc_answer" type="text" name="security_answer" placeholder="Enter answer to save/update" maxlength="100">
+      </div>
+
+      <div>
+        <label class="field-label" for="acc_new_pw">New Password (Optional)</label>
+        <div class="password-wrap">
+          <input id="acc_new_pw" type="password" name="new_password" placeholder="Min 8 characters" minlength="8" autocomplete="new-password">
+          <button type="button" class="password-toggle" data-target="acc_new_pw">Show</button>
+        </div>
+      </div>
+      <div>
+        <label class="field-label" for="acc_conf_pw">Confirm New Password</label>
+        <div class="password-wrap">
+          <input id="acc_conf_pw" type="password" name="confirm_password" placeholder="Repeat password" minlength="8" autocomplete="new-password">
+          <button type="button" class="password-toggle" data-target="acc_conf_pw">Show</button>
+        </div>
+      </div>
+
+      <div class="form-full">
+        <button type="submit" class="btn btn-primary" style="width:100%;">Save Account Settings</button>
+      </div>
+    </form>
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:20px;">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Backup Recovery Code</h2>
+          <p class="card-subtitle">Use this code in Forgot Password if you ever lose access</p>
+        </div>
+        <span class="badge {% if has_recovery_code %}badge-green{% else %}badge-slate{% endif %}">
+          {% if has_recovery_code %}Active{% else %}Not Set{% endif %}
+        </span>
+      </div>
+      <p style="margin-top:0;font-size:14px;color:var(--slate);">
+        {% if has_recovery_code %}
+          A backup recovery code is active on your account. Generating a new one replaces the old code.
+        {% else %}
+          Generate a backup recovery code and save it in a safe place.
+        {% endif %}
+      </p>
+      <form method="POST" action="{{ url_for('update_account_security') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="action" value="regenerate_code">
+        <button type="submit" class="btn btn-secondary">Generate New Recovery Code</button>
+      </form>
+    </div>
+
+    <div class="card" style="border-color:#fecdd3;">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title" style="color:#9f1239;">Delete Account</h2>
+          <p class="card-subtitle">Permanently remove your account, transactions, budgets, and bills</p>
+        </div>
+        <span class="badge badge-red">Permanent</span>
+      </div>
+      <form method="POST" action="{{ url_for('delete_account') }}" class="form-grid" onsubmit="return confirm('Permanently delete your account and all data? This cannot be undone.');">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="form-full">
+          <label class="field-label" for="confirm_delete">Type <strong>DELETE</strong> to confirm</label>
+          <input id="confirm_delete" type="text" name="confirm_delete" placeholder="DELETE" required autocomplete="off">
+        </div>
+        {% if not is_oauth_only %}
+          <div class="form-full">
+            <label class="field-label" for="delete_pw">Current Password</label>
+            <input id="delete_pw" type="password" name="password" placeholder="Enter your password" required autocomplete="current-password">
+          </div>
+        {% endif %}
+        <div class="form-full">
+          <button type="submit" class="btn btn-danger" style="width:100%;">Permanently Delete My Account</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.querySelectorAll(".password-toggle").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const input = document.getElementById(btn.dataset.target);
+      if (!input) return;
+      const show = input.type === "password";
+      input.type = show ? "text" : "password";
+      btn.textContent = show ? "Hide" : "Show";
+    });
+  });
+</script>
+{% endblock %}

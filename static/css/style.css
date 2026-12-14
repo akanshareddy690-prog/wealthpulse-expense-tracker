@@ -1,47 +1,59 @@
 :root {
-  --coin-gold: #c98208;
-  --coin-gold-dark: #78350f;
-  --coin-gold-bright: #f59e0b;
-  --coin-gold-shine: #fef08a;
-  --coin-soft: #fef3c7;
-  --coin-bronze: #9a3412;
+  --indigo: #4f46e5;
+  --indigo-dark: #3730a3;
+  --indigo-bright: #6366f1;
+  --indigo-soft: #eef2ff;
+  --emerald: #059669;
+  --emerald-bright: #10b981;
+  --emerald-soft: #d1fae5;
+  --coin-gold: #4f46e5;
+  --coin-gold-dark: #0f172a;
+  --coin-gold-bright: #6366f1;
+  --coin-gold-shine: #c7d2fe;
+  --coin-soft: #eef2ff;
+  --coin-bronze: #e11d48;
   --coin-silver: #475569;
-  --emerald: #15803d;
-  --emerald-soft: #dcfce7;
-  --gold: #b45309;
-  --gold-bright: #f59e0b;
-  --gold-soft: #fef3c7;
-  --navy: #1c1917;
-  --slate: #44403c;
-  --muted: #78716c;
-  --border: #eadbc0;
-  --bg: #fdfaf3;
+  --gold: #4f46e5;
+  --gold-bright: #10b981;
+  --gold-soft: #eef2ff;
+  --navy: #0f172a;
+  --slate: #334155;
+  --muted: #64748b;
+  --border: #e2e8f0;
+  --bg: #f8fafc;
   --card: #ffffff;
-  --coral: #dc2626;
-  --coral-soft: #fee2e2;
-  --blue: #1d4ed8;
-  --blue-soft: #dbeafe;
+  --coral: #e11d48;
+  --coral-soft: #ffe4e6;
+  --blue: #0284c7;
+  --blue-soft: #e0f2fe;
   --radius: 14px;
-  --shadow: 0 8px 24px rgba(120, 53, 15, 0.08);
+  --shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
 }
 
 * {
   box-sizing: border-box;
 }
 
+html,
+body {
+  overflow-x: hidden;
+  max-width: 100%;
+}
+
 body {
   margin: 0;
   font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  -webkit-text-size-adjust: 100%;
   background:
-    radial-gradient(circle at 12% 18%, rgba(251, 191, 36, 0.12), transparent 32%),
-    radial-gradient(circle at 88% 82%, rgba(217, 119, 6, 0.1), transparent 36%),
+    radial-gradient(circle at 12% 18%, rgba(79, 70, 229, 0.08), transparent 34%),
+    radial-gradient(circle at 88% 82%, rgba(16, 185, 129, 0.08), transparent 36%),
     var(--bg);
   color: var(--navy);
   line-height: 1.5;
 }
 
 a {
-  color: var(--gold);
+  color: var(--indigo);
   text-decoration: none;
 }
 
@@ -53,16 +65,16 @@ a:hover {
   font-variant-numeric: tabular-nums;
 }
 
-/* Navbar - Dark Bronze & Metallic Gold Coin Theme */
+/* Navbar - Midnight Slate & Indigo/Emerald Fintech Theme */
 .topbar {
-  background: linear-gradient(115deg, #271906 0%, #4a2e08 55%, #1c1306 100%);
+  background: linear-gradient(115deg, #0b1120 0%, #1e293b 55%, #0f172a 100%);
   color: #ffffff;
   padding: 0 24px;
   position: sticky;
   top: 0;
   z-index: 40;
-  border-bottom: 2px solid rgba(251, 191, 36, 0.45);
-  box-shadow: 0 4px 18px rgba(39, 25, 6, 0.3);
+  border-bottom: 2px solid rgba(99, 102, 241, 0.45);
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.25);
 }
 
 .topbar-inner {
@@ -81,7 +93,7 @@ a:hover {
   display: flex;
   align-items: center;
   gap: 10px;
-  color: #fef3c7;
+  color: #f8fafc;
   font-weight: 800;
   font-size: 18px;
   letter-spacing: -0.2px;
@@ -91,19 +103,19 @@ a:hover {
   text-decoration: none;
 }
 
-/* 3D Embossed Gold Coin Logo */
+/* 3D Metallic Emerald-Mint Coin Logo */
 .brand-badge {
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: radial-gradient(circle at 30% 28%, #fef9c3 0%, #fbbf24 40%, #d97706 78%, #92400e 100%);
+  background: radial-gradient(circle at 30% 28%, #a7f3d0 0%, #10b981 42%, #059669 78%, #064e3b 100%);
   display: grid;
   place-items: center;
-  color: #582806;
-  border: 2px solid #fde68a;
+  color: #022c22;
+  border: 2px solid #6ee7b7;
   box-shadow:
-    inset 0 0 0 2px rgba(146, 64, 14, 0.35),
-    0 3px 10px rgba(251, 191, 36, 0.45);
+    inset 0 0 0 2px rgba(6, 78, 59, 0.28),
+    0 3px 12px rgba(16, 185, 129, 0.42);
 }
 
 .nav-drawer {
@@ -116,9 +128,9 @@ a:hover {
 
 .nav-toggle {
   display: none;
-  background: rgba(251, 191, 36, 0.18);
-  color: #fef3c7;
-  border: 1px solid rgba(253, 230, 138, 0.45);
+  background: rgba(99, 102, 241, 0.2);
+  color: #e0e7ff;
+  border: 1px solid rgba(165, 180, 252, 0.45);
   padding: 7px 12px;
   border-radius: 8px;
   font-size: 14px;
@@ -134,7 +146,7 @@ a:hover {
 }
 
 .nav-link {
-  color: #fde68a;
+  color: #cbd5e1;
   padding: 8px 13px;
   border-radius: 8px;
   font-size: 14px;
@@ -144,7 +156,7 @@ a:hover {
 
 .nav-link:hover,
 .nav-link.active {
-  background: rgba(251, 191, 36, 0.2);
+  background: rgba(99, 102, 241, 0.24);
   color: #ffffff;
   text-decoration: none;
 }
@@ -161,31 +173,43 @@ a:hover {
   font-weight: 600;
   padding: 5px 10px;
   border-radius: 999px;
-  background: rgba(251, 191, 36, 0.18);
-  color: #fde68a;
-  border: 1px solid rgba(253, 230, 138, 0.45);
+  background: rgba(16, 185, 129, 0.18);
+  color: #a7f3d0;
+  border: 1px solid rgba(110, 231, 183, 0.45);
   cursor: pointer;
 }
 
 .status-pill.offline {
-  background: rgba(234, 88, 12, 0.3);
-  color: #fed7aa;
-  border-color: rgba(253, 186, 116, 0.6);
+  background: rgba(245, 158, 11, 0.25);
+  color: #fde68a;
+  border-color: rgba(253, 230, 138, 0.55);
 }
 
 .user-chip {
   font-size: 13px;
-  color: #fef3c7;
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(253, 230, 138, 0.25);
+  color: #e2e8f0;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(148, 163, 184, 0.28);
   padding: 6px 11px;
   border-radius: 999px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background 0.15s ease;
+}
+
+a.user-chip:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  text-decoration: none;
 }
 
 .btn-logout {
-  background: rgba(239, 68, 68, 0.22);
-  color: #fecaca;
-  border: 1px solid rgba(254, 202, 202, 0.35);
+  background: rgba(244, 63, 94, 0.18);
+  color: #fecdd3;
+  border: 1px solid rgba(253, 164, 175, 0.35);
   padding: 6px 12px;
   border-radius: 8px;
   font-size: 13px;
@@ -193,7 +217,7 @@ a:hover {
 }
 
 .btn-logout:hover {
-  background: rgba(239, 68, 68, 0.38);
+  background: rgba(244, 63, 94, 0.34);
   color: #ffffff;
   text-decoration: none;
 }
@@ -218,39 +242,39 @@ a:hover {
   border-radius: 10px;
   font-weight: 600;
   font-size: 14px;
-  border-left: 4px solid var(--coin-gold);
-  background: var(--gold-soft);
-  color: var(--coin-gold-dark);
+  border-left: 4px solid var(--indigo);
+  background: var(--indigo-soft);
+  color: var(--indigo-dark);
 }
 
 .flash.error {
   border-left-color: var(--coral);
   background: var(--coral-soft);
-  color: #991b1b;
+  color: #9f1239;
 }
 
-/* Hero - Golden Coin Treasury Banner */
+/* Hero - Midnight Indigo & Emerald Command Banner */
 .money-hero {
   background:
-    radial-gradient(circle at 86% 24%, rgba(254, 240, 138, 0.28), transparent 28%),
-    radial-gradient(circle at 93% 65%, rgba(245, 158, 11, 0.26), transparent 24%),
-    linear-gradient(125deg, #3b2406 0%, #78480a 52%, #231605 100%);
+    radial-gradient(circle at 86% 24%, rgba(16, 185, 129, 0.24), transparent 30%),
+    radial-gradient(circle at 93% 68%, rgba(99, 102, 241, 0.28), transparent 28%),
+    linear-gradient(125deg, #0f172a 0%, #1e1b4b 54%, #064e3b 100%);
   color: #ffffff;
   border-radius: 18px;
   padding: 26px 28px;
-  box-shadow: 0 14px 30px rgba(74, 46, 8, 0.24);
+  box-shadow: 0 14px 30px rgba(15, 23, 42, 0.2);
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 20px;
   flex-wrap: wrap;
   margin-bottom: 22px;
-  border: 1.5px solid rgba(251, 191, 36, 0.5);
+  border: 1.5px solid rgba(129, 140, 248, 0.35);
   position: relative;
   overflow: hidden;
 }
 
-/* Decorative Real Coin Rings Watermark inside Hero */
+/* Decorative Coin Rings Watermark inside Hero */
 .money-hero::before {
   content: "";
   position: absolute;
@@ -259,8 +283,8 @@ a:hover {
   width: 170px;
   height: 170px;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, rgba(254, 240, 138, 0.18), rgba(217, 119, 6, 0.05) 70%);
-  border: 2px dashed rgba(253, 230, 138, 0.25);
+  background: radial-gradient(circle at 35% 35%, rgba(167, 243, 208, 0.16), rgba(99, 102, 241, 0.06) 70%);
+  border: 2px dashed rgba(167, 243, 208, 0.24);
   pointer-events: none;
 }
 
@@ -268,12 +292,12 @@ a:hover {
   margin: 0 0 6px;
   font-size: 26px;
   letter-spacing: -0.3px;
-  color: #fffbeb;
+  color: #f8fafc;
 }
 
 .money-hero p {
   margin: 0;
-  color: #fde68a;
+  color: #cbd5e1;
   font-size: 15px;
 }
 
@@ -311,19 +335,19 @@ a:hover {
   left: 0;
   right: 0;
   height: 4px;
-  background: linear-gradient(90deg, #f59e0b, #d97706);
+  background: linear-gradient(90deg, #10b981, #059669);
 }
 
 .kpi-card.expense::after {
-  background: linear-gradient(90deg, #dc2626, #b91c1c);
+  background: linear-gradient(90deg, #f43f5e, #e11d48);
 }
 
 .kpi-card.balance::after {
-  background: linear-gradient(90deg, #94a3b8, #475569);
+  background: linear-gradient(90deg, #38bdf8, #0284c7);
 }
 
 .kpi-card.predict::after {
-  background: linear-gradient(90deg, #fbbf24, #b45309);
+  background: linear-gradient(90deg, #818cf8, #4f46e5);
 }
 
 .kpi-top {
@@ -341,7 +365,7 @@ a:hover {
   color: var(--muted);
 }
 
-/* Realistic Metallic Coin Icons on KPI Cards */
+/* Sleek Metallic Medallion Icons on KPI Cards */
 .coin-icon {
   width: 38px;
   height: 38px;
@@ -350,39 +374,42 @@ a:hover {
   place-items: center;
   font-size: 15px;
   font-weight: 800;
-  background: radial-gradient(circle at 30% 28%, #fef9c3 0%, #fbbf24 45%, #d97706 85%, #92400e 100%);
-  color: #582806;
-  border: 1.5px solid #fde68a;
+  background: radial-gradient(circle at 30% 28%, #a7f3d0 0%, #10b981 48%, #047857 92%);
+  color: #022c22;
+  border: 1.5px solid #6ee7b7;
   box-shadow:
-    inset 0 0 0 2px rgba(146, 64, 14, 0.25),
-    0 3px 8px rgba(180, 83, 9, 0.28);
+    inset 0 0 0 2px rgba(4, 120, 87, 0.25),
+    0 3px 8px rgba(16, 185, 129, 0.26);
 }
 
-/* Copper/Bronze Coin for Expense */
+/* Rose-Coral Medallion for Expense */
 .kpi-card.expense .coin-icon {
-  background: radial-gradient(circle at 30% 28%, #fed7aa 0%, #ea580c 50%, #9a3412 100%);
-  color: #fff7ed;
-  border-color: #fdba74;
+  background: radial-gradient(circle at 30% 28%, #fecdd3 0%, #f43f5e 50%, #be123c 100%);
+  color: #fff1f2;
+  border-color: #fda4af;
   box-shadow:
-    inset 0 0 0 2px rgba(124, 45, 18, 0.3),
-    0 3px 8px rgba(154, 52, 18, 0.25);
+    inset 0 0 0 2px rgba(159, 18, 57, 0.28),
+    0 3px 8px rgba(225, 29, 72, 0.24);
 }
 
-/* Silver Coin for Net Balance */
+/* Platinum Silver Medallion for Net Balance */
 .kpi-card.balance .coin-icon {
-  background: radial-gradient(circle at 30% 28%, #ffffff 0%, #cbd5e1 48%, #64748b 95%);
-  color: #1e293b;
-  border-color: #f1f5f9;
+  background: radial-gradient(circle at 30% 28%, #ffffff 0%, #bae6fd 48%, #0284c7 95%);
+  color: #0f172a;
+  border-color: #e0f2fe;
   box-shadow:
-    inset 0 0 0 2px rgba(71, 85, 105, 0.25),
-    0 3px 8px rgba(71, 85, 105, 0.25);
+    inset 0 0 0 2px rgba(2, 132, 199, 0.22),
+    0 3px 8px rgba(2, 132, 199, 0.24);
 }
 
-/* Royal Gold Coin for AI Prediction */
+/* Indigo Medallion for AI Prediction */
 .kpi-card.predict .coin-icon {
-  background: radial-gradient(circle at 30% 28%, #fef08a 0%, #f59e0b 45%, #b45309 95%);
-  color: #451a03;
-  border-color: #fde047;
+  background: radial-gradient(circle at 30% 28%, #e0e7ff 0%, #6366f1 48%, #4338ca 95%);
+  color: #ffffff;
+  border-color: #c7d2fe;
+  box-shadow:
+    inset 0 0 0 2px rgba(55, 48, 163, 0.25),
+    0 3px 8px rgba(79, 70, 229, 0.28);
 }
 
 .kpi-value {
@@ -417,6 +444,8 @@ a:hover {
   padding: 22px;
   box-shadow: var(--shadow);
   border: 1px solid var(--border);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .card-header {
@@ -454,27 +483,27 @@ a:hover {
 
 .badge-green {
   background: var(--emerald-soft);
-  color: #166534;
+  color: #065f46;
 }
 
 .badge-gold {
-  background: var(--gold-soft);
-  color: #92400e;
-  border: 1px solid #fde68a;
+  background: var(--indigo-soft);
+  color: var(--indigo-dark);
+  border: 1px solid #c7d2fe;
 }
 
 .badge-red {
   background: var(--coral-soft);
-  color: #991b1b;
+  color: #9f1239;
 }
 
 .badge-blue {
   background: var(--blue-soft);
-  color: #1e40af;
+  color: #075985;
 }
 
 .badge-slate {
-  background: #f5f0e6;
+  background: #f1f5f9;
   color: var(--slate);
 }
 
@@ -501,14 +530,17 @@ input[type="text"],
 input[type="number"],
 input[type="email"],
 input[type="password"],
+input[type="tel"],
 input[type="date"],
 input[type="month"],
 input[type="file"],
 select,
 textarea {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   padding: 10px 12px;
-  border: 1px solid #d6c7ad;
+  border: 1px solid #cbd5e1;
   border-radius: 9px;
   font-size: 14px;
   font-family: inherit;
@@ -519,8 +551,36 @@ textarea {
 input:focus,
 select:focus,
 textarea:focus {
-  outline: 2px solid rgba(217, 119, 6, 0.25);
-  border-color: var(--coin-gold);
+  outline: 2px solid rgba(79, 70, 229, 0.22);
+  border-color: var(--indigo);
+}
+
+.password-wrap {
+  position: relative;
+}
+
+.password-wrap input {
+  padding-right: 68px;
+}
+
+.password-toggle {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: 0;
+  background: #f1f5f9;
+  color: var(--slate);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 9px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.password-toggle:hover {
+  background: #e2e8f0;
+  color: var(--navy);
 }
 
 .btn {
@@ -547,41 +607,72 @@ textarea:focus {
   transform: translateY(1px);
 }
 
-/* Burnished Gold Primary Button */
+/* Deep Indigo Primary Button */
 .btn-primary {
-  background: linear-gradient(135deg, #d97706, #92400e);
+  background: linear-gradient(135deg, #4f46e5, #3730a3);
   color: #ffffff;
-  box-shadow: 0 3px 10px rgba(180, 83, 9, 0.25);
+  box-shadow: 0 3px 10px rgba(79, 70, 229, 0.26);
 }
 
-/* Bright Coin Gold Action Button */
+/* Vibrant Emerald Highlight Action Button */
 .btn-gold {
-  background: linear-gradient(135deg, #fbbf24, #d97706);
-  color: #451a03;
-  border: 1px solid #fde68a;
-  box-shadow: 0 3px 10px rgba(245, 158, 11, 0.3);
+  background: linear-gradient(135deg, #10b981, #059669);
+  color: #ffffff;
+  border: 1px solid #34d399;
+  box-shadow: 0 3px 10px rgba(16, 185, 129, 0.28);
 }
 
 .btn-secondary {
-  background: #f3ead8;
+  background: #eef2f6;
   color: var(--navy);
 }
 
 .btn-outline {
-  background: rgba(254, 243, 199, 0.14);
-  color: #fef3c7;
-  border: 1px solid rgba(253, 230, 138, 0.45);
+  background: rgba(255, 255, 255, 0.12);
+  color: #f8fafc;
+  border: 1px solid rgba(199, 210, 254, 0.42);
 }
 
 .btn-danger {
   background: var(--coral-soft);
-  color: #991b1b;
+  color: #9f1239;
 }
 
 .btn-sm {
   padding: 6px 10px;
   font-size: 12.5px;
   border-radius: 7px;
+  white-space: nowrap;
+}
+
+.btn-google {
+  background: #ffffff;
+  color: var(--navy);
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+}
+
+.btn-google:hover {
+  background: #f8fafc;
+  filter: none;
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border);
 }
 
 /* Progress bars */
@@ -592,6 +683,8 @@ textarea:focus {
 .progress-head {
   display: flex;
   justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
   font-size: 13.5px;
   font-weight: 600;
   margin-bottom: 5px;
@@ -599,7 +692,7 @@ textarea:focus {
 
 .progress-track {
   height: 10px;
-  background: #efe6d5;
+  background: #e2e8f0;
   border-radius: 999px;
   overflow: hidden;
 }
@@ -607,12 +700,12 @@ textarea:focus {
 .progress-fill {
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #f59e0b, #b45309);
+  background: linear-gradient(90deg, #10b981, #4f46e5);
   transition: width 0.3s ease;
 }
 
 .progress-fill.warn {
-  background: #ea580c;
+  background: #f59e0b;
 }
 
 .progress-fill.over {
@@ -630,9 +723,9 @@ textarea:focus {
   align-items: center;
   gap: 6px;
   padding: 4px 10px;
-  background: var(--gold-soft);
-  color: #92400e;
-  border: 1px solid #fcd34d;
+  background: var(--indigo-soft);
+  color: var(--indigo-dark);
+  border: 1px solid #c7d2fe;
   border-radius: 999px;
   font-size: 12px;
   font-weight: 700;
@@ -641,9 +734,9 @@ textarea:focus {
 
 /* Bills / Alerts Banner */
 .alert-banner {
-  background: linear-gradient(90deg, #fffbeb, #fef3c7);
-  border: 1px solid #fcd34d;
-  border-left: 5px solid var(--gold);
+  background: linear-gradient(90deg, #f8fafc, #eef2ff);
+  border: 1px solid #c7d2fe;
+  border-left: 5px solid var(--indigo);
   border-radius: var(--radius);
   padding: 14px 18px;
   margin-bottom: 20px;
@@ -706,12 +799,12 @@ th {
 
 td {
   padding: 12px 10px;
-  border-bottom: 1px solid #f5efe4;
+  border-bottom: 1px solid #f1f5f9;
   vertical-align: middle;
 }
 
 tr:hover td {
-  background: #fdf9ef;
+  background: #f8fafc;
 }
 
 .amt-income {
@@ -730,7 +823,7 @@ tr:hover td {
   height: 280px;
 }
 
-/* Auth pages - Gold Coin Vault Theme */
+/* Auth pages - Midnight Indigo & Emerald Vault Theme */
 .auth-page {
   min-height: 100vh;
   display: flex;
@@ -740,9 +833,9 @@ tr:hover td {
   position: relative;
   overflow: hidden;
   background:
-    radial-gradient(circle at 15% 20%, rgba(251, 191, 36, 0.24), transparent 38%),
-    radial-gradient(circle at 85% 80%, rgba(180, 83, 9, 0.18), transparent 40%),
-    #fbf5e8;
+    radial-gradient(circle at 15% 20%, rgba(79, 70, 229, 0.14), transparent 40%),
+    radial-gradient(circle at 85% 80%, rgba(16, 185, 129, 0.14), transparent 42%),
+    #f1f5f9;
 }
 
 .auth-shell {
@@ -753,7 +846,7 @@ tr:hover td {
   background: #ffffff;
   border-radius: 20px;
   overflow: hidden;
-  box-shadow: 0 20px 50px rgba(120, 53, 15, 0.16);
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.14);
   border: 1px solid var(--border);
   position: relative;
   z-index: 2;
@@ -761,8 +854,9 @@ tr:hover td {
 
 .auth-visual {
   background:
-    radial-gradient(circle at 85% 18%, rgba(254, 240, 138, 0.25), transparent 34%),
-    linear-gradient(145deg, #3b2406 0%, #78480a 55%, #1c1306 100%);
+    radial-gradient(circle at 85% 18%, rgba(16, 185, 129, 0.25), transparent 36%),
+    radial-gradient(circle at 20% 85%, rgba(99, 102, 241, 0.24), transparent 36%),
+    linear-gradient(145deg, #0b1120 0%, #1e1b4b 55%, #064e3b 100%);
   color: #ffffff;
   padding: 38px 32px;
   display: flex;
@@ -777,7 +871,7 @@ tr:hover td {
   z-index: 2;
 }
 
-/* Falling Real Gold Coins Animation */
+/* Falling Metallic Emerald & Indigo Coins Animation */
 .coin-rain {
   position: absolute;
   inset: 0;
@@ -796,14 +890,27 @@ tr:hover td {
   place-items: center;
   font-size: 15px;
   font-weight: 800;
-  color: #582806;
-  background: radial-gradient(circle at 30% 28%, #fef9c3 0%, #fbbf24 45%, #d97706 82%, #92400e 100%);
-  border: 2px solid #fde68a;
+  color: #022c22;
+  background: radial-gradient(circle at 30% 28%, #a7f3d0 0%, #10b981 45%, #059669 82%, #064e3b 100%);
+  border: 2px solid #6ee7b7;
   box-shadow:
-    inset 0 0 0 2px rgba(146, 64, 14, 0.35),
-    0 6px 14px rgba(0, 0, 0, 0.25);
+    inset 0 0 0 2px rgba(6, 78, 59, 0.3),
+    0 6px 14px rgba(15, 23, 42, 0.28);
   animation: coinFall linear infinite;
   opacity: 0;
+}
+
+.drop-coin.c2,
+.drop-coin.c4,
+.drop-coin.c6,
+.drop-coin.c8,
+.drop-coin.c10 {
+  color: #ffffff;
+  background: radial-gradient(circle at 30% 28%, #e0e7ff 0%, #6366f1 48%, #4338ca 85%, #1e1b4b 100%);
+  border-color: #a5b4fc;
+  box-shadow:
+    inset 0 0 0 2px rgba(30, 27, 75, 0.32),
+    0 6px 14px rgba(15, 23, 42, 0.28);
 }
 
 .coin-rain-bg {
@@ -820,8 +927,8 @@ tr:hover td {
   font-size: 13px;
   opacity: 0;
   box-shadow:
-    inset 0 0 0 2px rgba(146, 64, 14, 0.28),
-    0 4px 10px rgba(120, 53, 15, 0.18);
+    inset 0 0 0 2px rgba(6, 78, 59, 0.22),
+    0 4px 10px rgba(15, 23, 42, 0.14);
 }
 
 .drop-coin.c1 { left: 8%; animation-duration: 5.4s; animation-delay: 0s; }
@@ -841,10 +948,10 @@ tr:hover td {
     opacity: 0;
   }
   12% {
-    opacity: 0.92;
+    opacity: 0.45;
   }
   85% {
-    opacity: 0.88;
+    opacity: 0.4;
   }
   100% {
     transform: translateY(520px) rotateY(540deg) rotateZ(12deg);
@@ -883,12 +990,12 @@ tr:hover td {
 .auth-visual h2 {
   margin: 14px 0 10px;
   font-size: 25px;
-  color: #fffbeb;
+  color: #f8fafc;
 }
 
 .auth-visual p {
   margin: 0;
-  color: #fde68a;
+  color: #cbd5e1;
   font-size: 14.5px;
 }
 
@@ -900,7 +1007,7 @@ tr:hover td {
   flex-direction: column;
   gap: 10px;
   font-size: 13.5px;
-  color: #fef3c7;
+  color: #e2e8f0;
 }
 
 .auth-card {
@@ -953,12 +1060,13 @@ tr:hover td {
   }
   .nav-drawer {
     display: none;
+    flex: 1 0 100%;
     width: 100%;
     flex-direction: column;
     align-items: stretch;
     gap: 12px;
     padding: 10px 0 14px;
-    border-top: 1px solid rgba(253, 230, 138, 0.2);
+    border-top: 1px solid rgba(148, 163, 184, 0.22);
   }
   .nav-drawer.open {
     display: flex;
@@ -993,6 +1101,12 @@ tr:hover td {
   .money-hero h1 {
     font-size: 21px;
   }
+  .hero-controls {
+    width: 100%;
+  }
+  .hero-controls > * {
+    flex: 1 1 auto;
+  }
   .chart-box {
     height: 240px;
   }
@@ -1001,7 +1115,8 @@ tr:hover td {
   }
   .filter-bar input[type="text"],
   .filter-bar select,
-  .filter-bar button {
+  .filter-bar button,
+  .filter-bar a {
     width: 100%;
     flex: 1 1 100%;
   }
@@ -1009,6 +1124,7 @@ tr:hover td {
   input[type="number"],
   input[type="email"],
   input[type="password"],
+  input[type="tel"],
   input[type="date"],
   input[type="month"],
   select,
@@ -1022,10 +1138,14 @@ tr:hover td {
     min-height: 36px;
   }
   .auth-page {
+    align-items: flex-start;
     padding: 14px;
+  }
+  .auth-visual .coin-rain {
+    display: none;
   }
   .auth-visual,
   .auth-card {
-    padding: 24px 20px;
+    padding: 24px 18px;
   }
 }

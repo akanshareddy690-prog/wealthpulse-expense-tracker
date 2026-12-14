@@ -1,12 +1,6 @@
 """
-Transparent analytics, multi-model budget forecasting, auto-categorization,
-and 50/30/20 financial literacy helpers.
-
-Designed to directly address Literature Survey gaps:
-- Chitrabhanu et al. (2026): Weighted Prediction, Linear Trend, and Average Prediction
-- Grobler-Debska et al. (2025): Personal-scale time-series & BI metrics
-- Saini et al. (2025): Explainable prediction logic with explicit confidence & limitations
-- Mishra et al. (2024): Integrated 50/30/20 financial literacy & actionable money guidance
+Personal expense analytics, budget forecasting, auto-categorization,
+and 50/30/20 money health helpers.
 """
 
 NEEDS_CATEGORIES = [
@@ -131,8 +125,8 @@ def predict_next_month_budget(monthly_series):
             "trend_delta": 0.0,
             "confidence": "None",
             "months_analyzed": 0,
-            "explanation": "Add your first expense transactions to unlock budget predictions.",
-            "limitation": "No historical expense data exists yet for this account.",
+            "explanation": "Add at least one expense to see your next-month spending estimate.",
+            "limitation": "Forecast accuracy improves automatically as you log more months.",
         }
 
     # 1. Simple Moving Average (up to last 3 months)
@@ -176,26 +170,26 @@ def predict_next_month_budget(monthly_series):
     if months_count < 2:
         confidence = "Low"
         explanation = (
-            "Only 1 month of expense data is available, so all three models use that month as a baseline."
+            "Based on your 1 recorded month of expenses."
         )
         limitation = (
-            "Single-month forecasts cannot detect spending trends or seasonal spikes yet."
+            "Add 2 or more months of expenses to see spending trends."
         )
     elif months_count <= 3:
         confidence = "Medium"
         explanation = (
-            f"Combines your last {months_count} months with extra weight on your most recent spending."
+            f"Based on your last {months_count} months, giving more weight to recent spending."
         )
         limitation = (
-            "Short history (2-3 months) reacts strongly to one-off large bills or purchases."
+            "One-time large purchases can shift short-term estimates."
         )
     else:
         confidence = "High"
         explanation = (
-            f"Blends Weighted Moving Average (55%) and Linear Trend Regression (45%) across {months_count} months."
+            f"Calculated from {months_count} months of spending history and your recent monthly trend."
         )
         limitation = (
-            "Linear regression assumes gradual changes and may underestimate sudden annual expenses or festivals."
+            "Large one-off or seasonal expenses may still vary from your usual monthly pattern."
         )
 
     return {
@@ -302,8 +296,7 @@ def analyze_financial_health(
             "wants_pct": 0.0,
             "savings_pct": 0.0,
             "tips": [
-                "Add your monthly income (salary, allowance, or stipend) and daily expenses to unlock your 50/30/20 Money Health Score.",
-                "Tip: The 50/30/20 rule suggests spending ~50% on Needs, ~30% on Wants, and saving at least 20%.",
+                "Add your income and expenses to see your monthly health score.",
             ],
         }
 
@@ -312,27 +305,27 @@ def analyze_financial_health(
         if savings_pct >= 20:
             score += 30
             tips.append(
-                f"Great job! You are saving {savings_pct}% of your income, meeting the 20% 50/30/20 benchmark."
+                f"Great job—you're saving {savings_pct}% of your income (20%+ target)."
             )
         elif savings_pct >= 10:
             score += 15
             tips.append(
-                f"You saved {savings_pct}% this month. Try shifting just {round(20 - savings_pct, 1)}% from Wants to reach the 20% target."
+                f"Saved {savings_pct}% this month. Aim for 20% by trimming extra wants."
             )
         elif total_expenses > total_income:
             score -= 20
             deficit = total_expenses - total_income
             tips.append(
-                f"Alert: Your expenses exceed income by {currency}{deficit:,.2f}. Review non-essential Wants first."
+                f"Spending exceeds income by {currency}{deficit:,.2f}."
             )
         else:
             score += 5
             tips.append(
-                f"Your savings rate is {savings_pct}%. Setting aside even a small fixed amount right after receiving income builds consistency."
+                f"Savings rate is {savings_pct}%. Setting aside a small fixed amount helps."
             )
     else:
         tips.append(
-            "You haven't recorded any Income for this month yet—add your income source so your savings rate is accurate."
+            "Add your income to calculate your savings rate."
         )
 
     # Wants discipline (up to +10 / -10)
@@ -342,7 +335,7 @@ def analyze_financial_health(
         elif wants_pct > 40:
             score -= 10
             tips.append(
-                f"Wants make up {wants_pct}% of your flow (target is <= 30%). Watch Food & Dining, Shopping, or Subscriptions."
+                f"Wants are {wants_pct}% of your flow (aim for 30% or less)."
             )
 
     # Budget adherence (up to +10 / -15)
@@ -351,22 +344,22 @@ def analyze_financial_health(
         if usage_pct <= 85:
             score += 10
             tips.append(
-                f"You've used {usage_pct:.0f}% of your {currency}{overall_budget:,.0f} monthly budget—well within safe limits."
+                f"Used {usage_pct:.0f}% of your {currency}{overall_budget:,.0f} budget—on track."
             )
         elif usage_pct <= 100:
             score += 4
             tips.append(
-                f"Caution: You've used {usage_pct:.0f}% of your monthly budget. Slow down discretionary spending for the rest of the month."
+                f"Caution: {usage_pct:.0f}% of your monthly budget used."
             )
         else:
             score -= 15
             over_amt = non_savings_expenses - overall_budget
             tips.append(
-                f"Over Budget: Spending is {currency}{over_amt:,.2f} above your {currency}{overall_budget:,.0f} monthly budget."
+                f"Over budget by {currency}{over_amt:,.2f}."
             )
     else:
         tips.append(
-            "Set a monthly budget limit in the Budgets & Bills tab to get real-time overspending alerts."
+            "Set a monthly budget to get overspending alerts."
         )
 
     score = max(10, min(100, int(round(score))))

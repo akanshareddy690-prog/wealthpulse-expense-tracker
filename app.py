@@ -1,9 +1,16 @@
 import csv
 import io
+import json
 import os
 import re
 import secrets
-from datetime import date, datetime
+import smtplib
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import date, datetime, timedelta, timezone
+from email.message import EmailMessage
 from functools import wraps
 
 from flask import (
@@ -30,15 +37,87 @@ from analytics import (
 )
 from database import get_connection, init_db
 
+def _load_or_create_secret_key():
+    env_key = os.environ.get("SECRET_KEY", "").strip()
+    if env_key:
+        return env_key
+    key_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".secret_key")
+    if os.path.exists(key_path):
+        try:
+            with open(key_path, "r", encoding="utf-8") as fh:
+                saved = fh.read().strip()
+                if saved:
+                    return saved
+        except OSError:
+            pass
+    generated = secrets.token_hex(32)
+    try:
+        with open(key_path, "w", encoding="utf-8") as fh:
+            fh.write(generated)
+    except OSError:
+        pass
+    return generated
+
+
 app = Flask(__name__)
-app.secret_key = os.environ.get(
-    "SECRET_KEY", "dev-secret-key-change-before-production-2026"
+app.secret_key = _load_or_create_secret_key()
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = (
+    os.environ.get("SESSION_COOKIE_SECURE", "").lower() in ("1", "true", "yes")
+    or "RENDER" in os.environ
+    or "RAILWAY_ENVIRONMENT" in os.environ
 )
 
 # Create or migrate SQLite tables on startup.
 init_db()
 
 ALLOWED_CURRENCIES = ["₹", "$", "€", "£"]
+SECURITY_QUESTIONS = [
+    "What city were you born in?",
+    "What was the name of your first school?",
+    "What is the name of your first pet?",
+    "What is your favorite childhood nickname?",
+    "What is your mother's maiden name?",
+]
+
+
+def _google_oauth_config():
+    client_id = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+    client_secret = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
+    return client_id, client_secret
+
+
+def _smtp_configured():
+    return bool(
+        os.environ.get("SMTP_HOST", "").strip()
+        and os.environ.get("SMTP_USER", "").strip()
+        and os.environ.get("SMTP_PASSWORD", "").strip()
+    )
+
+
+def _send_reset_email(to_email, user_name, code):
+    host = os.environ.get("SMTP_HOST", "").strip()
+    port = int(os.environ.get("SMTP_PORT", "587") or 587)
+    user = os.environ.get("SMTP_USER", "").strip()
+    password = os.environ.get("SMTP_PASSWORD", "").strip()
+    sender = os.environ.get("SMTP_FROM", user).strip() or user
+
+    msg = EmailMessage()
+    msg["Subject"] = "WealthPulse Password Reset Code"
+    msg["From"] = sender
+    msg["To"] = to_email
+    msg.set_content(
+        f"Hi {user_name},\n\n"
+        f"Your WealthPulse password reset code is: {code}\n"
+        "This code expires in 15 minutes.\n\n"
+        "If you did not request a password reset, you can safely ignore this email."
+    )
+
+    with smtplib.SMTP(host, port, timeout=10) as server:
+        server.starttls()
+        server.login(user, password)
+        server.send_message(msg)
 
 
 def _get_csrf_token():
@@ -53,8 +132,18 @@ def _verify_csrf():
     return bool(expected and provided and secrets.compare_digest(expected, provided))
 
 
+@app.template_filter("money")
+def format_money(value, decimals=2):
+    try:
+        num = float(value or 0)
+    except (ValueError, TypeError):
+        num = 0.0
+    return f"{num:,.{decimals}f}"
+
+
 @app.context_processor
 def inject_globals():
+    client_id, client_secret = _google_oauth_config()
     return {
         "csrf_token": _get_csrf_token(),
         "user_name": session.get("user_name", "User"),
@@ -63,6 +152,8 @@ def inject_globals():
         "income_categories": INCOME_CATEGORIES,
         "payment_methods": PAYMENT_METHODS,
         "allowed_currencies": ALLOWED_CURRENCIES,
+        "security_questions": SECURITY_QUESTIONS,
+        "google_oauth_enabled": bool(client_id and client_secret),
         "today_iso": date.today().isoformat(),
     }
 
@@ -88,16 +179,6 @@ def valid_month(month_value):
         return False
 
 
-def _shift_month(ref_date, months_back):
-    """Return (year, month) shifted backward by `months_back` months."""
-    year = ref_date.year
-    month = ref_date.month - months_back
-    while month <= 0:
-        month += 12
-        year -= 1
-    return year, month
-
-
 def _validate_transaction_fields(
     title, amount_text, category, transaction_type, transaction_date
 ):
@@ -120,10 +201,95 @@ def _validate_transaction_fields(
     return round(amount, 2), None
 
 
+def _normalize_phone(raw):
+    cleaned = re.sub(r"[^\d+]", "", (raw or "").strip())
+    if not cleaned:
+        return None
+    if not re.fullmatch(r"\+?\d{7,15}", cleaned):
+        return ""
+    return cleaned
+
+
+def _normalize_username(raw):
+    cleaned = (raw or "").strip().lower()
+    if not cleaned:
+        return None
+    if not re.fullmatch(r"[a-z0-9._-]{3,30}", cleaned):
+        return ""
+    return cleaned
+
+
+def _generate_recovery_code():
+    return f"WP-{secrets.token_hex(2).upper()}-{secrets.token_hex(2).upper()}"
+
+
+def _start_user_session(user):
+    csrf = _get_csrf_token()
+    session.clear()
+    session["csrf_token"] = csrf
+    session["user_id"] = user["id"]
+    session["user_name"] = user["name"]
+    session["user_email"] = user["email"]
+    session["user_currency"] = user["currency"] or "₹"
+
+
+_RATE_LIMIT_ATTEMPTS = {}
+
+
+def _client_ip():
+    forwarded = request.headers.get("X-Forwarded-For", "").strip()
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.remote_addr or "local"
+
+
+def _is_rate_limited(bucket, key, limit=10, window_seconds=300):
+    now = time.monotonic()
+    cutoff = now - window_seconds
+    attempts = [t for t in _RATE_LIMIT_ATTEMPTS.get((bucket, key), []) if t >= cutoff]
+    _RATE_LIMIT_ATTEMPTS[(bucket, key)] = attempts
+    return len(attempts) >= limit
+
+
+def _record_failed_attempt(bucket, key, window_seconds=300):
+    now = time.monotonic()
+    cutoff = now - window_seconds
+    attempts = [t for t in _RATE_LIMIT_ATTEMPTS.get((bucket, key), []) if t >= cutoff]
+    attempts.append(now)
+    _RATE_LIMIT_ATTEMPTS[(bucket, key)] = attempts
+
+
+def _clear_rate_limit(bucket, key):
+    _RATE_LIMIT_ATTEMPTS.pop((bucket, key), None)
+
+
+def _find_user_by_identifier(conn, identifier):
+    raw = (identifier or "").strip()
+    if not raw:
+        return None
+    lowered = raw.lower()
+    phone_norm = _normalize_phone(raw)
+    if phone_norm:
+        return conn.execute(
+            """
+            SELECT * FROM users
+            WHERE email = ? OR username = ? OR phone = ?
+            """,
+            (lowered, lowered, phone_norm),
+        ).fetchone()
+    return conn.execute(
+        """
+        SELECT * FROM users
+        WHERE email = ? OR username = ?
+        """,
+        (lowered, lowered),
+    ).fetchone()
+
+
 @app.route("/")
 def index():
     if "user_id" not in session:
-        return redirect(url_for("login"))
+        return render_template("landing.html")
     month = request.args.get("month")
     if month:
         return redirect(url_for("dashboard", month=month))
@@ -142,18 +308,31 @@ def register():
 
         name = request.form.get("name", "").strip()
         email = request.form.get("email", "").strip().lower()
+        username = _normalize_username(request.form.get("username", ""))
+        phone = _normalize_phone(request.form.get("phone", ""))
         password = request.form.get("password", "")
         confirm_password = request.form.get("confirm_password", "")
         currency = request.form.get("currency", "₹").strip()
+        security_question = request.form.get("security_question", "").strip()
+        security_answer = request.form.get("security_answer", "").strip().lower()
+
         if currency not in ALLOWED_CURRENCIES:
             currency = "₹"
 
         if not name or not email or not password or not confirm_password:
-            flash("Please fill in every field.", "error")
+            flash("Please fill in your name, email, and password.", "error")
             return render_template("register.html")
 
         if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
             flash("Please enter a valid email address.", "error")
+            return render_template("register.html")
+
+        if username == "":
+            flash("Username must be 3-30 characters (letters, numbers, ., _, -).", "error")
+            return render_template("register.html")
+
+        if phone == "":
+            flash("Phone number must contain 7-15 digits (optional + prefix).", "error")
             return render_template("register.html")
 
         if len(password) < 8:
@@ -164,6 +343,12 @@ def register():
             flash("Passwords do not match.", "error")
             return render_template("register.html")
 
+        if security_question not in SECURITY_QUESTIONS or len(security_answer) < 2:
+            flash("Please select a security question and enter an answer (at least 2 characters) for password recovery.", "error")
+            return render_template("register.html")
+
+        recovery_code = _generate_recovery_code()
+
         conn = get_connection()
         try:
             cursor = conn.cursor()
@@ -172,12 +357,37 @@ def register():
                 flash("An account with this email already exists.", "error")
                 return render_template("register.html")
 
+            if username:
+                cursor.execute("SELECT id FROM users WHERE username = ?", (username,))
+                if cursor.fetchone():
+                    flash("That username is already taken.", "error")
+                    return render_template("register.html")
+
+            if phone:
+                cursor.execute("SELECT id FROM users WHERE phone = ?", (phone,))
+                if cursor.fetchone():
+                    flash("An account with this phone number already exists.", "error")
+                    return render_template("register.html")
+
             cursor.execute(
                 """
-                INSERT INTO users (name, email, password_hash, currency)
-                VALUES (?, ?, ?, ?)
+                INSERT INTO users (
+                    name, email, username, phone, password_hash, currency,
+                    security_question, security_answer_hash, recovery_code_hash
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (name, email, generate_password_hash(password), currency),
+                (
+                    name,
+                    email,
+                    username,
+                    phone,
+                    generate_password_hash(password),
+                    currency,
+                    security_question,
+                    generate_password_hash(security_answer),
+                    generate_password_hash(recovery_code),
+                ),
             )
             new_user_id = cursor.lastrowid
 
@@ -191,7 +401,10 @@ def register():
                 )
 
             conn.commit()
-            flash("Account created successfully! Please log in.", "success")
+            flash(
+                f"Account created! Save your backup recovery code: {recovery_code} (you can also use your security question if you forget your password).",
+                "success",
+            )
             return redirect(url_for("login"))
         finally:
             conn.close()
@@ -209,34 +422,326 @@ def login():
             flash("Security check failed. Please try logging in again.", "error")
             return render_template("login.html")
 
-        email = request.form.get("email", "").strip().lower()
+        client_key = _client_ip()
+        if _is_rate_limited("login", client_key):
+            flash("Too many failed login attempts. Please wait 5 minutes or reset your password.", "error")
+            return render_template("login.html"), 429
+
+        identifier = (
+            request.form.get("identifier") or request.form.get("email") or ""
+        ).strip()
         password = request.form.get("password", "")
 
         conn = get_connection()
         try:
-            user = conn.execute(
-                """
-                SELECT id, name, email, password_hash, currency, monthly_savings_goal
-                FROM users WHERE email = ?
-                """,
-                (email,),
-            ).fetchone()
+            user = _find_user_by_identifier(conn, identifier)
         finally:
             conn.close()
 
+        if user and str(user["password_hash"] or "").startswith("oauth:"):
+            flash(
+                "This account uses Google Sign-In. Click 'Continue with Google' or use Forgot Password to set a password.",
+                "error",
+            )
+            return render_template("login.html")
+
         if user and check_password_hash(user["password_hash"], password):
-            csrf = _get_csrf_token()
-            session.clear()
-            session["csrf_token"] = csrf
-            session["user_id"] = user["id"]
-            session["user_name"] = user["name"]
-            session["user_email"] = user["email"]
-            session["user_currency"] = user["currency"] or "₹"
+            _clear_rate_limit("login", client_key)
+            _start_user_session(user)
             return redirect(url_for("home"))
 
-        flash("Incorrect email or password.", "error")
+        _record_failed_attempt("login", client_key)
+        flash("Incorrect email/phone/username or password.", "error")
 
     return render_template("login.html")
+
+
+@app.route("/auth/google")
+def google_login():
+    client_id, client_secret = _google_oauth_config()
+    if not client_id or not client_secret:
+        flash(
+            "Google Sign-In needs GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET set on the server. Use Email, Phone, or Username to log in.",
+            "error",
+        )
+        return redirect(url_for("login"))
+
+    state = secrets.token_urlsafe(24)
+    session["google_oauth_state"] = state
+    params = urllib.parse.urlencode(
+        {
+            "client_id": client_id,
+            "redirect_uri": url_for("google_callback", _external=True),
+            "response_type": "code",
+            "scope": "openid email profile",
+            "state": state,
+            "prompt": "select_account",
+        }
+    )
+    return redirect(f"https://accounts.google.com/o/oauth2/v2/auth?{params}")
+
+
+@app.route("/auth/google/callback")
+def google_callback():
+    client_id, client_secret = _google_oauth_config()
+    if not client_id or not client_secret:
+        flash("Google Sign-In is not configured on this server.", "error")
+        return redirect(url_for("login"))
+
+    expected_state = session.pop("google_oauth_state", None)
+    returned_state = request.args.get("state")
+    code = request.args.get("code")
+    if not expected_state or not returned_state or not secrets.compare_digest(expected_state, returned_state):
+        flash("Google Sign-In session expired. Please try again.", "error")
+        return redirect(url_for("login"))
+
+    if not code:
+        flash("Google Sign-In was cancelled.", "error")
+        return redirect(url_for("login"))
+
+    try:
+        token_payload = urllib.parse.urlencode(
+            {
+                "code": code,
+                "client_id": client_id,
+                "client_secret": client_secret,
+                "redirect_uri": url_for("google_callback", _external=True),
+                "grant_type": "authorization_code",
+            }
+        ).encode("utf-8")
+        token_req = urllib.request.Request(
+            "https://oauth2.googleapis.com/token",
+            data=token_payload,
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+        )
+        with urllib.request.urlopen(token_req, timeout=10) as resp:
+            token_data = json.loads(resp.read().decode("utf-8"))
+
+        access_token = token_data.get("access_token")
+        if not access_token:
+            raise ValueError("Missing access token")
+
+        info_req = urllib.request.Request(
+            "https://openidconnect.googleapis.com/v1/userinfo",
+            headers={"Authorization": f"Bearer {access_token}"},
+        )
+        with urllib.request.urlopen(info_req, timeout=10) as resp:
+            userinfo = json.loads(resp.read().decode("utf-8"))
+    except (urllib.error.URLError, ValueError, KeyError, json.JSONDecodeError):
+        flash("Could not complete Google Sign-In. Please try again.", "error")
+        return redirect(url_for("login"))
+
+    google_sub = str(userinfo.get("sub") or "").strip()
+    email = str(userinfo.get("email") or "").strip().lower()
+    name = str(userinfo.get("name") or email.split("@")[0] or "User").strip()[:100]
+    if not google_sub or not email:
+        flash("Google account did not return an email address.", "error")
+        return redirect(url_for("login"))
+
+    conn = get_connection()
+    try:
+        user = conn.execute(
+            "SELECT * FROM users WHERE google_sub = ? OR email = ?",
+            (google_sub, email),
+        ).fetchone()
+        if user is None:
+            recovery_code = _generate_recovery_code()
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                INSERT INTO users (name, email, password_hash, currency, google_sub, recovery_code_hash)
+                VALUES (?, ?, ?, '₹', ?, ?)
+                """,
+                (
+                    name,
+                    email,
+                    f"oauth:{secrets.token_hex(24)}",
+                    google_sub,
+                    generate_password_hash(recovery_code),
+                ),
+            )
+            new_id = cursor.lastrowid
+            conn.commit()
+            user = conn.execute("SELECT * FROM users WHERE id = ?", (new_id,)).fetchone()
+            flash(f"Signed in with Google! Your backup recovery code is {recovery_code}.", "success")
+        elif not user["google_sub"]:
+            conn.execute(
+                "UPDATE users SET google_sub = ? WHERE id = ?",
+                (google_sub, user["id"]),
+            )
+            conn.commit()
+            user = conn.execute("SELECT * FROM users WHERE id = ?", (user["id"],)).fetchone()
+    finally:
+        conn.close()
+
+    _start_user_session(user)
+    return redirect(url_for("home"))
+
+
+@app.route("/forgot-password", methods=["GET", "POST"])
+def forgot_password():
+    if "user_id" in session:
+        return redirect(url_for("home"))
+
+    if request.method == "POST":
+        if not _verify_csrf():
+            flash("Security check failed. Please try again.", "error")
+            return render_template("forgot_password.html", account=None, identifier="")
+
+        client_key = _client_ip()
+        if _is_rate_limited("reset", client_key):
+            flash("Too many reset attempts. Please wait 5 minutes and try again.", "error")
+            return render_template("forgot_password.html", account=None, identifier=""), 429
+
+        action = request.form.get("action", "lookup")
+        identifier = request.form.get("identifier", "").strip()
+
+        conn = get_connection()
+        try:
+            user = _find_user_by_identifier(conn, identifier)
+            if user is None:
+                _record_failed_attempt("reset", client_key)
+                flash("No account found with that email, phone number, or username.", "error")
+                return render_template("forgot_password.html", account=None, identifier=identifier)
+
+            has_question = bool(user["security_question"] and user["security_answer_hash"])
+            has_recovery = bool(user["recovery_code_hash"])
+            email_enabled = _smtp_configured()
+            if not has_question and not has_recovery and not email_enabled:
+                flash(
+                    "Password reset requires a security question, backup recovery code, or SMTP email configured on the server.",
+                    "error",
+                )
+                return render_template("forgot_password.html", account=None, identifier=identifier)
+
+            masked_email = user["email"]
+            if "@" in masked_email:
+                local_part, domain_part = masked_email.split("@", 1)
+                masked_email = f"{local_part[:2]}***@{domain_part}"
+
+            account_ctx = {
+                "name": user["name"],
+                "masked_email": masked_email,
+                "security_question": user["security_question"] if has_question else None,
+                "has_recovery_code": has_recovery,
+                "email_enabled": email_enabled,
+            }
+
+            if action == "lookup":
+                return render_template(
+                    "forgot_password.html",
+                    account=account_ctx,
+                    identifier=identifier,
+                )
+
+            if action == "send_email_code":
+                if not email_enabled:
+                    flash("Email delivery is not configured on this server.", "error")
+                    return render_template(
+                        "forgot_password.html", account=account_ctx, identifier=identifier
+                    )
+                email_code = f"{secrets.randbelow(900000) + 100000}"
+                expires_at = (datetime.now(timezone.utc) + timedelta(minutes=15)).isoformat()
+                try:
+                    _send_reset_email(user["email"], user["name"], email_code)
+                except Exception:
+                    flash("Could not send the reset email right now. Please try your security question or recovery code.", "error")
+                    return render_template(
+                        "forgot_password.html", account=account_ctx, identifier=identifier
+                    )
+                conn.execute(
+                    "UPDATE users SET reset_code_hash = ?, reset_code_expires = ? WHERE id = ?",
+                    (generate_password_hash(email_code), expires_at, user["id"]),
+                )
+                conn.commit()
+                flash(f"A 6-digit verification code has been sent to {masked_email}.", "success")
+                return render_template(
+                    "forgot_password.html", account=account_ctx, identifier=identifier
+                )
+
+            # action == "reset"
+            security_answer = request.form.get("security_answer", "").strip().lower()
+            recovery_code = request.form.get("recovery_code", "").strip().upper()
+            email_code_input = request.form.get("email_code", "").strip()
+            new_password = request.form.get("new_password", "")
+            confirm_password = request.form.get("confirm_password", "")
+
+            if len(new_password) < 8:
+                flash("New password must be at least 8 characters long.", "error")
+                return render_template(
+                    "forgot_password.html", account=account_ctx, identifier=identifier
+                )
+
+            if new_password != confirm_password:
+                flash("New passwords do not match.", "error")
+                return render_template(
+                    "forgot_password.html", account=account_ctx, identifier=identifier
+                )
+
+            verified_by_question = bool(
+                has_question
+                and security_answer
+                and check_password_hash(user["security_answer_hash"], security_answer)
+            )
+            verified_by_code = bool(
+                has_recovery
+                and recovery_code
+                and check_password_hash(user["recovery_code_hash"], recovery_code)
+            )
+            verified_by_email = False
+            if email_code_input and user["reset_code_hash"] and user["reset_code_expires"]:
+                try:
+                    not_expired = datetime.now(timezone.utc) <= datetime.fromisoformat(user["reset_code_expires"])
+                except ValueError:
+                    not_expired = False
+                if not_expired and check_password_hash(user["reset_code_hash"], email_code_input):
+                    verified_by_email = True
+
+            if not verified_by_question and not verified_by_code and not verified_by_email:
+                _record_failed_attempt("reset", client_key)
+                flash(
+                    "Verification failed. Please check your security answer, email code, or backup recovery code.",
+                    "error",
+                )
+                return render_template(
+                    "forgot_password.html", account=account_ctx, identifier=identifier
+                )
+
+            _clear_rate_limit("reset", client_key)
+            _clear_rate_limit("login", client_key)
+
+            if verified_by_code:
+                next_code = _generate_recovery_code()
+                conn.execute(
+                    """
+                    UPDATE users
+                    SET password_hash = ?, recovery_code_hash = ?, reset_code_hash = NULL, reset_code_expires = NULL
+                    WHERE id = ?
+                    """,
+                    (generate_password_hash(new_password), generate_password_hash(next_code), user["id"]),
+                )
+                conn.commit()
+                flash(
+                    f"Password updated! Your new backup recovery code is: {next_code}. Please log in.",
+                    "success",
+                )
+            else:
+                conn.execute(
+                    """
+                    UPDATE users
+                    SET password_hash = ?, reset_code_hash = NULL, reset_code_expires = NULL
+                    WHERE id = ?
+                    """,
+                    (generate_password_hash(new_password), user["id"]),
+                )
+                conn.commit()
+                flash("Password updated successfully! Please log in with your new password.", "success")
+
+            return redirect(url_for("login"))
+        finally:
+            conn.close()
+
+    return render_template("forgot_password.html", account=None, identifier="")
 
 
 @app.route("/logout")
@@ -286,6 +791,10 @@ def home():
 
     income = float(summary["income"] or 0)
     expenses = float(summary["expenses"] or 0)
+    savings_goal = float(user_row["monthly_savings_goal"] or 0) if user_row else 0.0
+    net_saved = max(0.0, income - expenses)
+    savings_goal_pct = round((net_saved / savings_goal) * 100, 1) if savings_goal > 0 else 0.0
+
     return render_template(
         "home.html",
         tx_count=tx_count,
@@ -294,8 +803,185 @@ def home():
         month_expenses=expenses,
         month_balance=income - expenses,
         due_bills_count=due_bills_count,
-        savings_goal=float(user_row["monthly_savings_goal"] or 0) if user_row else 0.0,
+        savings_goal=savings_goal,
+        savings_goal_pct=savings_goal_pct,
     )
+
+
+@app.route("/account")
+@login_required
+def account_page():
+    user_id = session["user_id"]
+    conn = get_connection()
+    try:
+        user = conn.execute(
+            """
+            SELECT id, name, email, username, phone, currency, monthly_savings_goal,
+                   security_question, recovery_code_hash, password_hash, created_at
+            FROM users WHERE id = ?
+            """,
+            (user_id,),
+        ).fetchone()
+    finally:
+        conn.close()
+    if user is None:
+        return redirect(url_for("logout"))
+
+    return render_template(
+        "account.html",
+        account=user,
+        has_recovery_code=bool(user["recovery_code_hash"]),
+        is_oauth_only=str(user["password_hash"] or "").startswith("oauth:"),
+    )
+
+
+@app.route("/account/security", methods=["POST"])
+@login_required
+def update_account_security():
+    if not _verify_csrf():
+        flash("Security check failed.", "error")
+        return redirect(url_for("account_page"))
+
+    user_id = session["user_id"]
+    action = request.form.get("action", "save_security")
+
+    conn = get_connection()
+    try:
+        user = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+        if user is None:
+            return redirect(url_for("logout"))
+
+        if action == "regenerate_code":
+            new_code = _generate_recovery_code()
+            conn.execute(
+                "UPDATE users SET recovery_code_hash = ? WHERE id = ?",
+                (generate_password_hash(new_code), user_id),
+            )
+            conn.commit()
+            flash(f"New backup recovery code generated: {new_code} — save it somewhere safe!", "success")
+            return redirect(url_for("account_page"))
+
+        name = request.form.get("name", user["name"]).strip()[:100]
+        currency = request.form.get("currency", user["currency"] or "₹").strip()
+        if currency not in ALLOWED_CURRENCIES:
+            currency = user["currency"] or "₹"
+        try:
+            savings_goal = max(0.0, float(request.form.get("monthly_savings_goal", user["monthly_savings_goal"] or 0) or 0))
+        except ValueError:
+            savings_goal = float(user["monthly_savings_goal"] or 0)
+
+        username = _normalize_username(request.form.get("username", ""))
+        phone = _normalize_phone(request.form.get("phone", ""))
+        security_question = request.form.get("security_question", "").strip()
+        security_answer = request.form.get("security_answer", "").strip().lower()
+        new_password = request.form.get("new_password", "")
+        confirm_password = request.form.get("confirm_password", "")
+
+        if not name:
+            flash("Full name cannot be empty.", "error")
+            return redirect(url_for("account_page"))
+        if username == "":
+            flash("Username must be 3-30 characters (letters, numbers, ., _, -).", "error")
+            return redirect(url_for("account_page"))
+        if phone == "":
+            flash("Phone number must contain 7-15 digits (optional + prefix).", "error")
+            return redirect(url_for("account_page"))
+
+        if username:
+            conflict = conn.execute(
+                "SELECT id FROM users WHERE username = ? AND id != ?",
+                (username, user_id),
+            ).fetchone()
+            if conflict:
+                flash("That username is already taken.", "error")
+                return redirect(url_for("account_page"))
+
+        if phone:
+            conflict = conn.execute(
+                "SELECT id FROM users WHERE phone = ? AND id != ?",
+                (phone, user_id),
+            ).fetchone()
+            if conflict:
+                flash("That phone number is already linked to another account.", "error")
+                return redirect(url_for("account_page"))
+
+        updates = ["name = ?", "currency = ?", "monthly_savings_goal = ?", "username = ?", "phone = ?"]
+        params = [name, currency, savings_goal, username, phone]
+
+        if security_question in SECURITY_QUESTIONS and len(security_answer) >= 2:
+            updates.extend(["security_question = ?", "security_answer_hash = ?"])
+            params.extend([security_question, generate_password_hash(security_answer)])
+        elif security_answer and len(security_answer) < 2:
+            flash("Security answer must be at least 2 characters.", "error")
+            return redirect(url_for("account_page"))
+
+        if new_password or confirm_password:
+            if len(new_password) < 8:
+                flash("New password must be at least 8 characters.", "error")
+                return redirect(url_for("account_page"))
+            if new_password != confirm_password:
+                flash("New passwords do not match.", "error")
+                return redirect(url_for("account_page"))
+            updates.append("password_hash = ?")
+            params.append(generate_password_hash(new_password))
+
+        if not user["recovery_code_hash"]:
+            first_code = _generate_recovery_code()
+            updates.append("recovery_code_hash = ?")
+            params.append(generate_password_hash(first_code))
+            flash_msg = f"Account settings saved! Backup recovery code: {first_code}"
+        else:
+            flash_msg = "Account settings saved!"
+
+        params.append(user_id)
+        conn.execute(f"UPDATE users SET {', '.join(updates)} WHERE id = ?", params)
+        conn.commit()
+        session["user_name"] = name
+        session["user_currency"] = currency
+        flash(flash_msg, "success")
+    finally:
+        conn.close()
+
+    return redirect(url_for("account_page"))
+
+
+@app.route("/account/delete", methods=["POST"])
+@login_required
+def delete_account():
+    if not _verify_csrf():
+        flash("Security check failed.", "error")
+        return redirect(url_for("account_page"))
+
+    user_id = session["user_id"]
+    confirm_text = request.form.get("confirm_delete", "").strip()
+    password = request.form.get("password", "")
+
+    if confirm_text != "DELETE":
+        flash("Type DELETE in all caps to confirm account deletion.", "error")
+        return redirect(url_for("account_page"))
+
+    conn = get_connection()
+    try:
+        user = conn.execute("SELECT id, password_hash FROM users WHERE id = ?", (user_id,)).fetchone()
+        if user is None:
+            return redirect(url_for("logout"))
+
+        is_oauth_only = str(user["password_hash"] or "").startswith("oauth:")
+        if not is_oauth_only and not check_password_hash(user["password_hash"], password):
+            flash("Incorrect password. Account was not deleted.", "error")
+            return redirect(url_for("account_page"))
+
+        conn.execute("DELETE FROM transactions WHERE user_id = ?", (user_id,))
+        conn.execute("DELETE FROM budgets WHERE user_id = ?", (user_id,))
+        conn.execute("DELETE FROM recurring_bills WHERE user_id = ?", (user_id,))
+        conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
+        conn.commit()
+    finally:
+        conn.close()
+
+    session.clear()
+    flash("Your account and data have been permanently deleted.", "success")
+    return redirect(url_for("index"))
 
 
 @app.route("/settings", methods=["POST"])
@@ -475,8 +1161,15 @@ def dashboard():
             """,
             (user_id, selected_month),
         ).fetchall()
+
+        user_row = cursor.execute(
+            "SELECT monthly_savings_goal FROM users WHERE id = ?",
+            (user_id,),
+        ).fetchone()
     finally:
         conn.close()
+
+    savings_goal = float(user_row["monthly_savings_goal"] or 0) if user_row else 0.0
 
     expense_series = [
         (row["month"], float(row["expenses"] or 0))
@@ -495,6 +1188,11 @@ def dashboard():
     overall_pct = (
         round((total_expenses / overall_budget) * 100, 1)
         if overall_budget > 0
+        else 0.0
+    )
+    savings_goal_pct = (
+        round((health["savings_total"] / savings_goal) * 100, 1)
+        if savings_goal > 0
         else 0.0
     )
 
@@ -522,6 +1220,8 @@ def dashboard():
         overall_pct=overall_pct,
         category_budgets=category_budgets,
         due_bills=due_bills,
+        savings_goal=savings_goal,
+        savings_goal_pct=savings_goal_pct,
     )
 
 
@@ -716,10 +1416,12 @@ def budgets_page():
         conn.close()
 
     overall_budget = 0.0
+    overall_budget_id = None
     category_budgets = []
     for row in budget_rows:
         if row["category"] == "__OVERALL__":
             overall_budget = float(row["limit_amount"])
+            overall_budget_id = row["id"]
         else:
             spent = spent_map.get(row["category"], 0.0)
             limit_val = float(row["limit_amount"])
@@ -736,13 +1438,21 @@ def budgets_page():
                 }
             )
 
+    total_bills_amount = sum(float(b["amount"] or 0) for b in bills)
+    due_bills_amount = sum(
+        float(b["amount"] or 0) for b in bills if b["last_paid_month"] != selected_month
+    )
+
     return render_template(
         "budgets.html",
         selected_month=selected_month,
         overall_budget=overall_budget,
+        overall_budget_id=overall_budget_id,
         total_spent=total_spent,
         category_budgets=category_budgets,
         bills=bills,
+        total_bills_amount=total_bills_amount,
+        due_bills_amount=due_bills_amount,
     )
 
 
@@ -1055,6 +1765,10 @@ def apply_predicted_budgets():
         )
         cat_preds = predict_category_budgets(cat_month_rows)
 
+        if prediction["recommended"] <= 0 and not cat_preds:
+            flash("Add at least one expense transaction before applying suggested budgets.", "error")
+            return redirect(url_for("insights"))
+
         if prediction["recommended"] > 0:
             conn.execute(
                 """
@@ -1081,7 +1795,7 @@ def apply_predicted_budgets():
     finally:
         conn.close()
 
-    flash(f"Applied AI-predicted budgets to {target_month}!", "success")
+    flash(f"Suggested budgets applied for {target_month}!", "success")
     return redirect(url_for("budgets_page", month=target_month))
 
 
@@ -1120,12 +1834,12 @@ def import_csv():
             amount_text = norm.get("amount", "")
             tx_type = norm.get("transaction_type") or norm.get("type") or "Expense"
             tx_type = "Income" if tx_type.lower() == "income" else "Expense"
-            tx_date = norm.get("date", date.today().isoformat())
+            tx_date = norm.get("date") or date.today().isoformat()
             category = norm.get("category", "")
             if not category:
                 category = suggest_category(title, tx_type)["category"] or "Other"
             payment_method = norm.get("payment_method") or "UPI"
-            note = norm.get("note", "Imported via CSV")
+            note = norm.get("note") or "Imported via CSV"
 
             amount, err = _validate_transaction_fields(
                 title, amount_text, category, tx_type, tx_date
@@ -1227,104 +1941,6 @@ def export_csv():
         mimetype="text/csv",
         headers={"Content-Disposition": f"attachment; filename={filename}"},
     )
-
-
-@app.route("/demo-data", methods=["POST"])
-@login_required
-def load_demo_data():
-    if not _verify_csrf():
-        flash("Security check failed.", "error")
-        return redirect(url_for("home"))
-
-    user_id = session["user_id"]
-    today = date.today()
-    current_month = today.strftime("%Y-%m")
-
-    # 6-month realistic dataset relative to today so charts & predictions immediately work
-    monthly_templates = [
-        # (months_back, income_amt, rent, groceries, dining, transport, utilities, shopping, savings)
-        (5, 32000, 8500, 3800, 2100, 1400, 1600, 1800, 4000),
-        (4, 32000, 8500, 4100, 2400, 1550, 1650, 2200, 4000),
-        (3, 35000, 8500, 3950, 2900, 1600, 1700, 3100, 4500),
-        (2, 35000, 8500, 4300, 2600, 1700, 1750, 2500, 5000),
-        (1, 36000, 8500, 4450, 3100, 1850, 1800, 2900, 5000),
-        (0, 36000, 8500, 3600, 2250, 1450, 1750, 1950, 5500),
-    ]
-
-    conn = get_connection()
-    try:
-        for (
-            m_back,
-            inc,
-            rent,
-            groc,
-            dine,
-            trans,
-            util,
-            shop,
-            sav,
-        ) in monthly_templates:
-            yr, mo = _shift_month(today, m_back)
-            ym = f"{yr:04d}-{mo:02d}"
-            rows = [
-                ("Monthly Salary", inc, "Salary", "Income", f"{ym}-01", "Net Banking", "Primary monthly income"),
-                ("House / Hostel Rent", rent, "Housing & Rent", "Expense", f"{ym}-03", "Net Banking", "Monthly rent"),
-                ("Supermarket Groceries", groc, "Groceries", "Expense", f"{ym}-07", "UPI", "Monthly essentials"),
-                ("Electricity & Wi-Fi Bill", util, "Utilities & Bills", "Expense", f"{ym}-10", "UPI", "Utility payments"),
-                ("Metro & Cab Commute", trans, "Transportation", "Expense", f"{ym}-12", "UPI", "Daily travel"),
-                ("Cafe & Dining Out", dine, "Food & Dining", "Expense", f"{ym}-15", "Debit / Credit Card", "Meals with friends"),
-                ("Online Shopping", shop, "Shopping", "Expense", f"{ym}-18", "Debit / Credit Card", "Personal items"),
-                ("Monthly SIP Savings", sav, "Savings & Investments", "Expense", f"{ym}-20", "Net Banking", "Automated savings"),
-            ]
-            for title, amt, cat, ttype, dt, pm, note in rows:
-                conn.execute(
-                    """
-                    INSERT INTO transactions
-                    (user_id, title, amount, category, transaction_type, "date", note, payment_method)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                    """,
-                    (user_id, title, amt, cat, ttype, dt, note, pm),
-                )
-
-        # Add sample budgets for the current month if none exist yet
-        sample_budgets = [
-            ("__OVERALL__", 27000),
-            ("Housing & Rent", 8500),
-            ("Groceries", 4500),
-            ("Food & Dining", 3000),
-            ("Shopping", 2500),
-            ("Transportation", 2000),
-        ]
-        for cat, lim in sample_budgets:
-            conn.execute(
-                """
-                INSERT INTO budgets (user_id, month, category, limit_amount)
-                VALUES (?, ?, ?, ?)
-                ON CONFLICT(user_id, month, category) DO NOTHING
-                """,
-                (user_id, current_month, cat, lim),
-            )
-
-        # Add sample recurring bills if user has none
-        bill_count = conn.execute(
-            "SELECT COUNT(*) FROM recurring_bills WHERE user_id = ?", (user_id,)
-        ).fetchone()[0]
-        if bill_count == 0:
-            conn.execute(
-                """
-                INSERT INTO recurring_bills (user_id, title, amount, category, due_day)
-                VALUES (?, 'Broadband Wi-Fi', 799, 'Utilities & Bills', 5),
-                       (?, 'OTT Streaming Bundle', 499, 'Subscriptions', 28)
-                """,
-                (user_id, user_id),
-            )
-
-        conn.commit()
-    finally:
-        conn.close()
-
-    flash("Loaded 6 months of sample transactions, budgets, and bill reminders!", "success")
-    return redirect(url_for("dashboard"))
 
 
 @app.route("/api/suggest-category")

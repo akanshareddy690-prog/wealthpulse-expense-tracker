@@ -69,7 +69,7 @@
             const pill = document.createElement("button");
             pill.type = "button";
             pill.className = "suggest-pill";
-            pill.textContent = `Suggested: ${data.category} (${data.reason}) - Click to apply`;
+            pill.textContent = `Suggested: ${data.category} — Click to apply`;
             pill.addEventListener("click", function () {
               categorySelect.value = data.category;
             });
@@ -85,13 +85,12 @@
     });
   }
 
-  // 3. Offline Queue & Sync Engine (bridges Chitrabhanu et al. 2026 gap)
+  // 3. Offline Queue & Auto-Sync
   const statusPill = document.getElementById("network-status-pill");
   const offlineBanner = document.getElementById("offline-banner");
   const offlineCountSpan = document.getElementById("offline-count");
   const syncNowBtn = document.getElementById("sync-offline-btn");
   const quickAddForm = document.getElementById("quick-add-form");
-  let simulatedOffline = false;
 
   function getQueue() {
     try {
@@ -107,17 +106,17 @@
   }
 
   function isOfflineNow() {
-    return simulatedOffline || !navigator.onLine;
+    return !navigator.onLine;
   }
 
   function renderOfflineState() {
     const queue = getQueue();
     if (statusPill) {
       if (isOfflineNow()) {
-        statusPill.textContent = "Offline Mode (Drafts Local)";
+        statusPill.textContent = "Offline";
         statusPill.classList.add("offline");
       } else {
-        statusPill.textContent = "Online Sync Ready";
+        statusPill.textContent = "Online";
         statusPill.classList.remove("offline");
       }
     }
@@ -156,17 +155,6 @@
     }
   }
 
-  if (statusPill) {
-    statusPill.title = "Click to toggle simulated Offline Mode for testing offline queue sync";
-    statusPill.addEventListener("click", function () {
-      simulatedOffline = !simulatedOffline;
-      renderOfflineState();
-      if (!simulatedOffline) {
-        syncQueue();
-      }
-    });
-  }
-
   if (syncNowBtn) {
     syncNowBtn.addEventListener("click", syncQueue);
   }
@@ -189,6 +177,7 @@
       queue.push(draft);
       saveQueue(queue);
       quickAddForm.reset();
+      if (suggestBox) suggestBox.innerHTML = "";
       syncCategoryOptions();
     });
   }
